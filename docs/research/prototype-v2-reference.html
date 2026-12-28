@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Desktop Neck Break · 桌面显示器颈椎活动原型 v2</title>
+<style>
+  :root {
+    --bg: #eef1f6; --card: #ffffff; --ink: #18202d; --muted: #64748b;
+    --accent: #4f46e5; --accent2: #0ea5e9; --accent-soft: #eef2ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+
+  .topbar { max-width: 1280px; margin: 0 auto; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+  .logo { font-weight: 800; font-size: 19px; }
+  .logo span { color: var(--accent); }
+  .pill-btn { border: 1px solid rgba(0,0,0,.1); background: #fff; color: var(--ink); padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; }
+
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 24px 40px; }
+  .intro { background: #fff; border-radius: 22px; padding: 24px 28px; box-shadow: 0 12px 32px rgba(24,32,45,.06); margin-bottom: 20px; display: flex; justify-content: space-between; gap: 24px; align-items: center; flex-wrap: wrap; }
+  .intro h1 { font-size: 26px; margin: 0 0 8px; letter-spacing: -0.5px; }
+  .intro p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; max-width: 760px; }
+  .start-btn { background: var(--accent); color: #fff; border: none; font-size: 16px; font-weight: 700; padding: 14px 26px; border-radius: 14px; cursor: pointer; box-shadow: 0 10px 24px -8px rgba(79,70,229,.5); }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 18px; }
+  .ctrl-btn { background: #fff; border: 1.5px solid rgba(79,70,229,.25); color: var(--accent); padding: 10px 15px; border-radius: 12px; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .ctrl-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .angle-ctrl { margin-left: auto; background: #fff; border-radius: 12px; padding: 8px 14px; font-size: 13px; font-weight: 600; color: var(--ink); display: flex; gap: 10px; align-items: center; }
+  input[type=range] { accent-color: var(--accent); }
+
+  /* Monitor bezel - FIXED reference frame (desktop monitor) */
+  .monitor-shell { background: #1e2430; border-radius: 26px; padding: 16px 16px 38px; box-shadow: 0 30px 70px -20px rgba(15,23,42,.45); position: relative; }
+  .monitor-stand { position: absolute; bottom: -34px; left: 50%; transform: translateX(-50%); width: 160px; height: 34px; background: #cbd5e1; clip-path: polygon(30% 0, 70% 0, 90% 100%, 10% 100%); }
+  .bezel-label { position: absolute; bottom: 10px; left: 24px; color: #94a3b8; font-size: 11px; letter-spacing: 1px; font-weight: 700; }
+  .bezel-label.right { left: auto; right: 24px; color: #cbd5e1; font-size: 13px; letter-spacing: 0; }
+
+  .viewport { position: relative; height: min(64vh, 620px); min-height: 460px; background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f4f6fb 78%); border-radius: 12px; overflow: hidden; border: 1px solid rgba(0,0,0,.06); }
+
+  /* Fixed reference crosshair marks on the monitor frame (never move) */
+  .ref-corner { position: absolute; width: 22px; height: 22px; border-color: rgba(79,70,229,.18); border-style: solid; border-width: 0; pointer-events: none; z-index: 1; }
+  .ref-tl { top: 14px; left: 14px; border-top-width: 2px; border-left-width: 2px; }
+  .ref-tr { top: 14px; right: 14px; border-top-width: 2px; border-right-width: 2px; }
+  .ref-bl { bottom: 14px; left: 14px; border-bottom-width: 2px; border-left-width: 2px; }
+  .ref-br { bottom: 14px; right: 14px; border-bottom-width: 2px; border-right-width: 2px; }
+
+  .stage-hud { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.92); backdrop-filter: blur(8px); padding: 8px 16px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.05); }
+  .hud-title { font-size: 13px; font-weight: 800; color: var(--accent); }
+  .hud-cue { font-size: 14px; font-weight: 700; color: var(--ink); }
+
+  .progress { position: absolute; top: 0; left: 0; height: 4px; background: linear-gradient(90deg, var(--accent), var(--accent2)); width: 0%; z-index: 30; transition: width .15s linear; }
+
+  /* Side profile mini diagram (fixed bottom-left inside monitor) */
+  .mini-profile { position: absolute; bottom: 20px; left: 20px; width: 138px; background: rgba(255,255,255,.9); border-radius: 16px; padding: 8px 10px; box-shadow: 0 6px 18px rgba(15,23,42,.06); z-index: 20; text-align: center; }
+  .mini-profile .cap { font-size: 11px; color: var(--muted); font-weight: 700; line-height: 1.35; margin-top: 2px; }
+  #miniHead { transition: transform .55s cubic-bezier(.4,0,.2,1); transform-origin: 62px 68px; }
+
+  /* News focus card */
+  .news-card { position: absolute; left: 50%; top: 54%; width: min(44%, 540px); background: #fff; border-radius: 24px; padding: 24px 28px; box-shadow: 0 24px 55px -18px rgba(15,23,42,.22), 0 0 0 1px rgba(79,70,229,.1); margin-left: 0; transform: translate(-50%, -50%); z-index: 10; transition: transform 2.4s cubic-bezier(.42,0,.25,1), left 2.4s cubic-bezier(.42,0,.25,1); text-align: center; }
+  .news-card.no-anim { transition: none !important; }
+  .src-tag { display: inline-block; font-size: 12px; font-weight: 800; color: var(--accent); background: var(--accent-soft); padding: 4px 12px; border-radius: 999px; margin-bottom: 12px; }
+  .news-title { font-size: clamp(20px, 2.1vw, 28px); font-weight: 800; line-height: 1.35; margin: 0 0 10px; color: var(--ink); }
+  .news-desc { font-size: 15.5px; color: var(--muted); line-height: 1.55; margin: 0; }
+
+  /* Ghost anchor slots on left/right for lateral rotation */
+  .anchor-slot { position: absolute; top: 52%; width: min(44%, 540px); height: 210px; border: 2px dashed rgba(79,70,229,.16); border-radius: 24px; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; color: rgba(79,70,229,.3); font-weight: 800; font-size: 15px; z-index: 2; transition: all .4s ease; }
+  .anchor-slot.left { left: 4%; }
+  .anchor-slot.right { right: 4%; }
+  .anchor-slot.lit { border-color: rgba(79,70,229,.45); background: rgba(79,70,229,.04); color: var(--accent); }
+
+  /* Rotation timer ring badge */
+  .hold-badge { position: absolute; bottom: 24px; right: 24px; background: rgba(255,255,255,.94); border-radius: 16px; padding: 12px 18px; box-shadow: 0 8px 20px rgba(15,23,42,.08); z-index: 20; text-align: center; min-width: 150px; }
+  .hold-big { font-size: 26px; font-weight: 800; color: var(--accent); line-height: 1.1; }
+  .hold-lbl { font-size: 12px; color: var(--muted); font-weight: 700; margin-top: 4px; }
+
+  /* Chin tuck elements */
+  .tuck-ripple { position: absolute; left: 50%; top: 52%; width: 520px; height: 340px; transform: translate(-50%, -50%); border-radius: 40px; border: 2px solid rgba(79,70,229,.25); background: rgba(79,70,229,.02); pointer-events: none; z-index: 5; transition: transform 2s ease-in-out, border-color .4s ease; }
+
+  /* Eye far-focus relaxation overlay */
+  .far-overlay { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: linear-gradient(160deg, #e0f2fe 0%, #f0fdf4 100%); z-index: 25; padding: 30px; }
+  .far-icon { font-size: 54px; margin-bottom: 14px; }
+  .far-title { font-size: 30px; font-weight: 800; color: #0f172a; margin: 0 0 10px; }
+  .far-sub { font-size: 16px; color: #475569; max-width: 540px; line-height: 1.6; margin: 0 0 18px; }
+  .far-count { font-size: 48px; font-weight: 800; color: #0284c7; }
+
+  .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 48px; }
+  .legend-card { background: #fff; border-radius: 16px; padding: 16px 18px; box-shadow: 0 4px 14px rgba(15,23,42,.04); }
+  .legend-card h4 { margin: 0 0 6px; font-size: 14px; color: var(--accent); }
+  .legend-card p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+
+  .bottom-ctrl { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">Shaking Head <span>· Desktop Neck Lab (原型 v2)</span></div>
+  <button class="pill-btn" id="langBtn">English</button>
+</div>
+
+<div class="wrap">
+  <div class="intro">
+    <div>
+      <h1 id="heroTitle">桌面固定显示器 · 颈椎 + 眼睛双放松</h1>
+      <p id="heroSub">显示器外框固定不动（参照系），里面的新闻焦点按医学指南移动、倾斜。下方可以调 10°–20° 倾斜幅度，点任意动作卡单独体验。</p>
+    </div>
+    <button class="start-btn" id="startBtn">▶ 开始完整桌面跟练</button>
+  </div>
+
+  <div class="controls" id="modeBtns">
+    <button class="ctrl-btn active" data-phase="0">① 左右转头拉伸</button>
+    <button class="ctrl-btn" data-phase="1">② 倾斜文字侧倾 (10°–20°)</button>
+    <button class="ctrl-btn" data-phase="2">③ 下巴后缩 Chin Tuck</button>
+    <button class="ctrl-btn" data-phase="3">④ 上下移动 (轻柔屈伸)</button>
+    <button class="ctrl-btn" data-phase="4">⑤ 靶位聚焦 + 远眺护眼</button>
+    <div class="angle-ctrl">
+      倾斜幅度 <span id="angleVal">15</span>°
+      <input type="range" id="angleSlider" min="10" max="20" step="1" value="15" style="width:100px">
+    </div>
+  </div>
+
+  <div class="monitor-shell">
+    <div class="viewport" id="viewport">
+      <div class="ref-corner ref-tl"></div><div class="ref-corner ref-tr"></div>
+      <div class="ref-corner ref-bl"></div><div class="ref-corner ref-br"></div>
+      <div class="progress" id="progBar"></div>
+
+      <div class="stage-hud">
+        <span class="hud-title" id="hudTitle">① 左右转头</span>
+        <span class="hud-cue" id="hudCue">准备开始</span>
+      </div>
+
+      <div class="anchor-slot left" id="slotL">左侧焦点位</div>
+      <div class="anchor-slot right" id="slotR">右侧焦点位</div>
+
+      <div class="tuck-ripple" id="tuckRipple" style="display:none"></div>
+
+      <div class="news-card" id="newsCard">
+        <div class="src-tag" id="srcTag">BBC Top Stories</div>
+        <h3 class="news-title" id="newsTitle">加载新闻中…</h3>
+        <p class="news-desc" id="newsDesc"></p>
+      </div>
+
+      <div class="mini-profile">
+        <svg viewBox="0 0 120 88" style="width:100%;height:60px">
+          <line x1="30" y1="12" x2="30" y2="78" stroke="#cbd5e1" stroke-dasharray="3,3" stroke-width="1.5"/>
+          <path d="M35 80 Q65 64 95 80" fill="none" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+          <g id="miniHead">
+            <line x1="62" y1="66" x2="62" y2="50" stroke="#4f46e5" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="58" cy="33" r="16" fill="#eef2ff" stroke="#4f46e5" stroke-width="2.5"/>
+            <circle cx="43" cy="33" r="2.5" fill="#4f46e5"/>
+          </g>
+        </svg>
+        <div class="cap" id="miniCap">肩膀放松下沉</div>
+      </div>
+
+      <div class="hold-badge" id="holdBadge">
+        <div class="hold-big" id="holdBig">—</div>
+        <div class="hold-lbl" id="holdLbl">保持倒计时（秒）</div>
+      </div>
+
+      <div id="targetDots" style="display:none;position:absolute;inset:0;pointer-events:none;z-index:6">
+        <div class="tdot" data-i="0" style="position:absolute;left:18%;top:30%;width:44px;height:44px;border-radius:50%;border:3px solid rgba(79,70,229,.3);transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent)">1</div>
+        <div class="tdot" data-i="1" style="position:absolute;left:82%;top:30%;width:44px;height:44px;border-radius:50%;border:3px solid rgba(79,70,229,.3);transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent)">2</div>
+        <div class="tdot" data-i="2" style="position:absolute;left:18%;top:68%;width:44px;height:44px;border-radius:50%;border:3px solid rgba(79,70,229,.3);transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent)">3</div>
+        <div class="tdot" data-i="3" style="position:absolute;left:82%;top:68%;width:44px;height:44px;border-radius:50%;border:3px solid rgba(79,70,229,.3);transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent)">4</div>
+      </div>
+
+      <div class="far-overlay" id="farOverlay">
+        <div class="far-icon">🌿</div>
+        <h2 class="far-title" id="farTitle">望向房间最远处，放松眼睛</h2>
+        <p class="far-sub" id="farSub">看 6 米以外的物体（窗外/远处墙角），自然眨眼几次，让睫状肌放松，脖子自然回正。</p>
+        <div class="far-count" id="farCount">20</div>
+      </div>
+    </div>
+    <div class="bezel-label">FIXED MONITOR REFERENCE (显示器固定不动)</div>
+    <div class="bezel-label right" id="bezelPhase">Prototype v2 · 10°–20°</div>
+  </div>
+
+  <div class="bottom-ctrl">
+    <button class="pill-btn" id="pauseBtn">⏸ 暂停</button>
+    <button class="pill-btn" id="resetBtn">↺ 回正预览</button>
+  </div>
+
+  <div class="legend">
+    <div class="legend-card">
+      <h4>① 为什么左右要移到屏幕远端？</h4>
+      <p>眼动研究（EOR）表明视线偏移小于 ±18° 时人基本只动眼球。焦点移到屏幕左右远端，对应偏角约 22°–25°，才能自然带动头部转动。停稳后按 Mayo 指南保持读新闻。</p>
+    </div>
+    <div class="legend-card">
+      <h4>② 10°–20° 倾斜用在侧倾拉伸上</h4>
+      <p>文字行倾斜 10°–20° 时，顺着文字读会自然歪头 10°–20°——正好做颈椎侧屈放松。调到 20° 卡片也不会转出显示器边框（已做外接框校验）。</p>
+    </div>
+    <div class="legend-card">
+      <h4>③ Chin Tuck：保持 5 秒读一条</h4>
+      <p>参照 Cleveland Clinic：下巴水平后缩、保持约 5 秒再放松。圆环扩散给纵深提示，左下侧脸图防“低头代替后缩”，保持期正好读标题。</p>
+    </div>
+    <div class="legend-card">
+      <h4>④ 护眼收尾：远眺 20 秒 + 自然眨眼</h4>
+      <p>参照美国验光协会 20-20-20 原则：看屏幕久了眨眼减半，远眺 6 米外物体 20 秒配合自然眨眼，让眼睛和颈部一起回正放松。</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const NEWS = {"zh": ["全国铁路 12 月 28 日起实行 2027 年一季度列车运行图；京沪高铁将首次启用一站直达列车，全程 4 小时 8 分", "元旦跨年冷空气来袭：华北北部、东北地区有 8-10℃ 降温，局地降温超过 12℃", "统计局：前 11 月规上工业企业利润同比增长 14.8%，电子行业撑起大头", "税务部门回应 \"个人税费\" APP 更新：办税功能、办理流程等均不变", "工信部：明年开展电信资费方案清理规范专项，深化骚扰电话整治", "我国成功发射吉利星座 07 组卫星，采用一箭十二星海上发射方式", "智元机器人 12 月 29 日首发超拟人智能机器人，号称 “全球首个具身偶像”", "上海出租车新规落地一周：乘客称低价车难觅，司机收入涨了两三成", "最新数据：中国人均每年吃巧克力不到 100 克，瑞士人均超 10 千克，日本约 1 千克，与欧美日韩差距显著", "BIS：全球实际房价连续 16 个季度下跌，创近二十年最长下行周期"], "en": [{"title": "Alcohol-related liver disease surges in over-60s in England, requiring more hospital care", "desc": "Treatment for the age group is up by more than a third since before the pandemic, according to new…"}, {"title": "Trump says he will not sign bill that puts tight limits on AI chip exports", "desc": "Donald Trump said the bill would damage the US relationship with China, but that he would still allow…"}, {"title": "Zelensky hails strike on Russia using only Ukrainian ballistic and cruise missiles", "desc": "Ukraine's leader says the country has achieved its goal of putting its home-made ballistic missiles…"}, {"title": "Why the pressure on Burnham to deliver will ratchet up in 2027", "desc": "The prime minister has announced his plans for the next 10 years - but what about the next 12 months?"}, {"title": "Beau Greaves makes history as first woman to reach last 16 of World Darts Championship", "desc": "Beau Greaves makes history as the first woman to reach the PDC World Championship last 16 with an…"}, {"title": "Singapore becomes first country to charge Megaspeed in Nvidia chip scandal", "desc": "The firm is under scrutiny over alleged chip smuggling and an ex-executive's affair with Jensen Huang."}, {"title": "Astronauts complete six-hour spacewalk to fix faulty pump on ISS", "desc": "Anil Menon and Joshua Kutryk spent several hours trying to fix a faulty pump on the International…"}, {"title": "Public sector workers can't afford pay cuts, TUC leader warns", "desc": "Paul Nowak told the BBC that the PM would fail to give employees promised \"breathing space\", unless…"}, {"title": "Serbia's student-led movement declares victory in presidential election", "desc": "Student List candidate Radomir Saičić secured 83.7% of the vote, according to preliminary data from…"}, {"title": "Surprise sisters and epic adventures - five remarkable stories we heard this year", "desc": "We reflect on some of the tales of triumph and joy we've heard on BBC podcasts this year."}]};
+const DURATIONS = [32, 32, 30, 28, 22]; // seconds per block in prototype
+let lang = 'zh';
+let phase = 0;
+let paused = false;
+let elapsedSec = 0;
+let lastMs = performance.now();
+let maxTiltDeg = 15;
+let cardIdx = 0;
+let currentCardIdx = -1;
+const $ = id => document.getElementById(id);
+
+const TITLES = {
+  zh: ['① 左右转头拉伸', '② 倾斜文字侧倾拉伸', '③ 下巴后缩 Chin Tuck', '④ 上下移动（轻柔屈伸）', '⑤ 靶位聚焦 + 远眺护眼'],
+  en: ['① Neck Rotation', '② Tilted Reading (Side Flexion)', '③ Chin Tuck', '④ Vertical Glide (Flexion)', '⑤ Target Gaze + Far Focus']
+};
+
+function items() { return NEWS[lang]; }
+function nextItem() {
+  const arr = items();
+  cardIdx = (cardIdx + 1) % arr.length;
+  return arr[cardIdx];
+}
+function setNewsItem(it) {
+  if (!it) return;
+  $('newsTitle').textContent = typeof it === 'string' ? it : it.title;
+  $('newsDesc').textContent = typeof it === 'string' ? '' : (it.desc || '');
+  $('srcTag').textContent = lang === 'zh' ? '每日 60s 简报' : 'BBC News Top Stories';
+}
+
+function placeCard(anchor, yOffsetPx, deg, animate) {
+  const card = $('newsCard');
+  if (animate === false) card.style.transition = 'none';
+  else card.style.transition = '';
+  let leftCss, tx;
+  if (anchor === 'left') { leftCss = '4%'; tx = '0%'; }
+  else if (anchor === 'right') { leftCss = '96%'; tx = '-100%'; }
+  else { leftCss = '50%'; tx = '-50%'; }
+  card.style.left = leftCss;
+  card.style.transform = `translate(${tx}, calc(-50% + ${yOffsetPx.toFixed(1)}px)) rotate(${deg}deg)`;
+  if (animate === false) { void card.offsetWidth; card.style.transition = ''; }
+}
+
+function setMiniHead(rotDeg, dxPx, label) {
+  $('miniHead').style.transform = `translate(${dxPx || 0}px, 0px) rotate(${rotDeg || 0}deg)`;
+  $('miniCap').textContent = label;
+}
+
+function showHUD(title, cue) {
+  $('hudTitle').textContent = title;
+  $('hudCue').textContent = cue;
+}
+
+function setHold(val, lbl) {
+  $('holdBig').textContent = val;
+  if (lbl) $('holdLbl').textContent = lbl;
+}
+
+function startPhase(p) {
+  phase = p;
+  paused = false;
+  elapsedSec = 0;
+  lastMs = performance.now();
+  currentCardIdx = -1;
+  $('pauseBtn').textContent = lang === 'zh' ? '⏸ 暂停' : '⏸ Pause';
+  $('farOverlay').style.display = 'none';
+  $('tuckRipple').style.display = p === 2 ? 'block' : 'none';
+  $('targetDots').style.display = p === 4 ? 'block' : 'none';
+  $('newsCard').style.display = 'block';
+  $('newsCard').style.opacity = '1';
+  $('slotL').style.display = p === 0 ? 'flex' : 'none';
+  $('slotR').style.display = p === 0 ? 'flex' : 'none';
+  $('holdBadge').style.display = p === 4 ? 'none' : 'block';
+  document.querySelectorAll('#modeBtns .ctrl-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.phase) === p));
+  updateFrame(true);
+}
+
+function updateFrame(force) {
+  const dur = DURATIONS[phase];
+  const vw = $('viewport').clientWidth;
+  const vh = $('viewport').clientHeight;
+  const phaseName = TITLES[lang][phase];
+  const prog = ((phase + elapsedSec / dur) / 5) * 100;
+  $('progBar').style.width = Math.min(100, prog) + '%';
+
+  if (phase === 0) {
+    // Lateral rotation: 16s left-hold cycle = 3.2s glide left -> 11s hold & read -> 1.8s center; alternate left/right every 16s
+    // Actually alternate smoothly left (0..14s) -> right (14..28s) -> left
+    const half = Math.floor(elapsedSec / 14); // 0 left, 1 right, 2 left...
+    const local = elapsedSec % 14; // 0-2.5s glide, 2.5-12.5s hold (10s read), 12.5-14s prepare
+    const isLeft = (half % 2 === 0);
+    const side = isLeft ? -1 : 1;
+    // Place card center near left/right anchor positions (center of slot): slot width ~36% vw -> center at ~21% or ~79% of viewport
+
+    const it = (lang === 'zh' ? items() : items())[(Math.floor(elapsedSec / 14) % items().length + items().length) % items().length];
+    if (force || currentCardIdx !== Math.floor(elapsedSec / 14)) {
+      currentCardIdx = Math.floor(elapsedSec / 14);
+      setNewsItem(it);
+    }
+
+    if (local < 2.5) {
+      showHUD(phaseName, lang === 'zh' ? (isLeft ? '肩膀不动，头慢慢向左转…' : '肩膀不动，头慢慢向右转…') : (isLeft ? 'Keep shoulders down, turn head left…' : 'Turn head slowly right…'));
+      placeCard(isLeft ? 'left' : 'right', 10, 0, !force);
+      setMiniHead(isLeft ? -14 : 14, 0, lang === 'zh' ? '头部随焦点转向侧面' : 'Head turning with target');
+      setHold('—', lang === 'zh' ? '转动中' : 'Turning');
+    } else if (local < 12.5) {
+      const remain = Math.ceil(12.5 - local);
+      showHUD(phaseName, lang === 'zh' ? '保持这个角度，读完这条新闻' : 'Hold this position & read the news');
+      placeCard(isLeft ? 'left' : 'right', 10, 0, true);
+      setMiniHead(isLeft ? -14 : 14, 0, lang === 'zh' ? '保持住，颈侧轻微拉伸' : 'Hold gentle stretch');
+      setHold(remain, lang === 'zh' ? '保持秒数（别耸肩）' : 'Hold seconds (relax shoulders)');
+    } else {
+      showHUD(phaseName, lang === 'zh' ? '放松回正，准备换另一边' : 'Release back to center');
+      placeCard('center', 10, 0, true);
+      setMiniHead(0, 0, lang === 'zh' ? '肩膀放松下沉' : 'Shoulders relaxed');
+      setHold('↺', lang === 'zh' ? '回正中' : 'Center');
+    }
+    $('slotL').classList.toggle('lit', isLeft);
+    $('slotR').classList.toggle('lit', !isLeft);
+
+  } else if (phase === 1) {
+    // Tilted text lateral flexion: rotate card ±maxTiltDeg, hold steady & read along tilted baseline, shoulders down!
+    // 12s per side: 0-3s tilt transition, 3-11s hold & read (8s), 11-12s switch
+    const sideIdx = Math.floor(elapsedSec / 14);
+    const local = elapsedSec % 14;
+    const isLeftTilt = (sideIdx % 2 === 0); // rotate(-deg) means left side down -> left ear toward left shoulder
+    const deg = isLeftTilt ? -maxTiltDeg : maxTiltDeg;
+    if (force || currentCardIdx !== sideIdx) {
+      currentCardIdx = sideIdx;
+      setNewsItem(items()[sideIdx % items().length]);
+    }
+    if (local < 2.5) {
+      showHUD(phaseName, lang === 'zh' ? `顺着倾斜 ${maxTiltDeg}° 的文字，头往${isLeftTilt ? '左' : '右'}轻轻歪一点…` : `Follow the ${maxTiltDeg}° tilted text with your head…`);
+      setMiniHead(isLeftTilt ? 14 : -14, 0, lang === 'zh' ? '头跟着文字线轻倾' : 'Head tilts with text');
+      setHold('↔', lang === 'zh' ? '侧倾中' : 'Tilting');
+    } else if (local < 12.5) {
+      const remain = Math.ceil(12.5 - local);
+      showHUD(phaseName, lang === 'zh' ? '顺着斜字读这条 · 注意肩膀不要耸起来！' : 'Read along the tilt · keep shoulders down!');
+      setMiniHead(isLeftTilt ? 14 : -14, 0, lang === 'zh' ? '耳朵找肩膀，肩膀别迎上来' : 'Ear to shoulder (shoulders stay down)');
+      setHold(remain, lang === 'zh' ? `倾斜 ${maxTiltDeg}° 保持` : `Hold ${maxTiltDeg}°`);
+    } else {
+      showHUD(phaseName, lang === 'zh' ? '回正放松 1 秒' : 'Release briefly');
+      setMiniHead(0, 0, lang === 'zh' ? '肩膀放松下沉' : 'Shoulders relaxed');
+      setHold('↺', lang === 'zh' ? '回正' : 'Reset');
+    }
+    // Clamp safe outer-box width so card never exits monitor
+    placeCard('center', 6, deg, true);
+
+  } else if (phase === 2) {
+    // Chin Tuck: 8s cycle x ~4 reps = 32s -> 7s cycle (1.5s retract + 4s hold & read + 1.5s release) = Cleveland Clinic 5s hold spirit
+    const beat = Math.floor(elapsedSec / 8);
+    const local = elapsedSec % 8;
+    if (force || currentCardIdx !== beat) {
+      currentCardIdx = beat;
+      setNewsItem(items()[beat % items().length]);
+    }
+    const ripple = $('tuckRipple');
+    if (local < 1.8) {
+      ripple.style.transform = 'translate(-50%, -50%) scale(1.1)';
+      ripple.style.borderColor = 'rgba(79,70,229,.45)';
+      showHUD(phaseName, lang === 'zh' ? '下巴水平向后收（挤出双下巴感，别低头！）' : 'Slide chin horizontally back (do NOT nod!)');
+      setMiniHead(0, -13, lang === 'zh' ? '头水平向后平移（不低头）' : 'Head slides straight back');
+      setHold('→', lang === 'zh' ? '向后收' : 'Retract');
+      $('newsCard').style.opacity = '0.55';
+      placeCard('center', 20, 0, true);
+    } else if (local < 6.3) {
+      const remain = Math.ceil(6.3 - local);
+      ripple.style.transform = 'translate(-50%, -50%) scale(1.14)';
+      ripple.style.borderColor = 'rgba(79,70,229,.65)';
+      showHUD(phaseName, lang === 'zh' ? '保持后收 · 看清这条新闻' : 'Hold retracted · read clearly');
+      setMiniHead(0, -13, lang === 'zh' ? '保持住，后颈轻轻拉长' : 'Hold — lengthen back of neck');
+      setHold(remain, lang === 'zh' ? '保持（约5秒）' : 'Hold (~5s)');
+      $('newsCard').style.opacity = '1';
+      placeCard('center', 20, 0, true);
+    } else {
+      ripple.style.transform = 'translate(-50%, -50%) scale(.95)';
+      ripple.style.borderColor = 'rgba(79,70,229,.18)';
+      showHUD(phaseName, lang === 'zh' ? '放松，缓慢回到自然位置' : 'Release gently to neutral');
+      setMiniHead(0, 0, lang === 'zh' ? '放松，肩膀下沉' : 'Relax');
+      setHold('~', lang === 'zh' ? '放松' : 'Relax');
+      $('newsCard').style.opacity = '0.75';
+    }
+
+  } else if (phase === 3) {
+    // Vertical movement: between upper-mid focus & lower reading zone (natural slight flexion/extension, never deep neck bend)
+    const local = elapsedSec % 14;
+    const isUp = (Math.floor(elapsedSec / 14) % 2 === 0);
+    const beat = Math.floor(elapsedSec / 14);
+    if (force || currentCardIdx !== beat) { currentCardIdx = beat; setNewsItem(items()[beat % items().length]); }
+    const dyUp = -vh * 0.20; // slightly above center (~upper reading zone)
+    const dyDown = vh * 0.19; // lower reading zone (~15 deg below eye level, AOA recommended!)
+    if (local < 3.0) {
+      showHUD(phaseName, isUp ? (lang === 'zh' ? '视线随焦点慢慢抬向屏幕上方…' : 'Eyes & chin follow target upward…') : (lang === 'zh' ? '慢慢微低头，看向屏幕下方…' : 'Gently lower chin toward lower text…'));
+      placeCard('center', isUp ? dyUp : dyDown, 0, true);
+      setMiniHead(isUp ? -8 : 10, 0, isUp ? (lang === 'zh' ? '轻微抬头拉伸前颈' : 'Gentle extension') : (lang === 'zh' ? '微低头拉伸后颈（勿猛低）' : 'Gentle flexion (not deep)'));
+      setHold('↕', lang === 'zh' ? '缓慢上下' : 'Moving');
+    } else if (local < 12.0) {
+      const remain = Math.ceil(12.0 - local);
+      showHUD(phaseName, lang === 'zh' ? '停稳读这条新闻（感觉颈前/颈后轻微牵拉即可）' : 'Hold & read — gentle stretch only');
+      placeCard('center', isUp ? dyUp : dyDown, 0, true);
+      setHold(remain, isUp ? (lang === 'zh' ? '上方保持' : 'Upper hold') : (lang === 'zh' ? '下方保持' : 'Lower hold'));
+    } else {
+      showHUD(phaseName, lang === 'zh' ? '回到正中平视位置' : 'Back to eye-level center');
+      placeCard('center', 0, 0, true);
+      setMiniHead(0, 0, lang === 'zh' ? '平视前方' : 'Eye-level');
+      setHold('↺', lang === 'zh' ? '回正' : 'Center');
+    }
+  } else if (phase === 4) {
+    // Target fixation points (0-12s) -> Far gaze overlay (12-22s)
+    if (elapsedSec < 12) {
+      $('farOverlay').style.display = 'none';
+      $('newsCard').style.display = 'block';
+      const idx = Math.floor(elapsedSec / 3); // 0,1,2,3
+      const isL = idx % 2 === 0;
+      const yOff = idx < 2 ? -vh * 0.14 : vh * 0.14;
+      if (force || currentCardIdx !== idx) { currentCardIdx = idx; setNewsItem(items()[idx % items().length]); }
+      placeCard(isL ? 'left' : 'right', yOff, 0, true);
+      showHUD(phaseName, lang === 'zh' ? `聚焦第 ${idx + 1} 号靶位（头转到对应位置停稳）` : `Focus target #${idx + 1} (turn head to spot)`);
+      setMiniHead(isL ? -12 : 12, 0, lang === 'zh' ? `看靶位 ${idx + 1}` : `Target ${idx + 1}`);
+      setHold(Math.ceil(12 - elapsedSec), lang === 'zh' ? '靶位阶段剩余秒' : 'Target phase sec');
+      document.querySelectorAll('.tdot').forEach(d => {
+        const di = Number(d.dataset.i);
+        d.style.background = di === idx ? 'var(--accent)' : 'transparent';
+        d.style.color = di === idx ? '#fff' : 'var(--accent)';
+        d.style.borderColor = di === idx ? 'var(--accent)' : 'rgba(79,70,229,.3)';
+      });
+    } else {
+      $('farOverlay').style.display = 'flex';
+      $('newsCard').style.display = 'none';
+      document.querySelectorAll('.tdot').forEach(d => { d.style.background = 'transparent'; d.style.color = 'var(--accent)'; });
+      const remain = Math.max(0, Math.ceil(dur - elapsedSec));
+      $('farCount').textContent = remain;
+      showHUD(phaseName, lang === 'zh' ? '远眺 6 米外 + 自然眨眼放松眼睛' : 'Far gaze 6m away + natural blinking');
+    }
+  }
+}
+
+function loop() {
+  const now = performance.now();
+  const dt = (now - lastMs) / 1000;
+  lastMs = now;
+  if (!paused) {
+    elapsedSec += Math.min(dt, 0.5);
+    if (phase < 4 && elapsedSec >= DURATIONS[phase]) {
+      startPhase(phase + 1);
+    } else {
+      updateFrame(false);
+    }
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+$('modeBtns').addEventListener('click', e => {
+  const b = e.target.closest('.ctrl-btn');
+  if (b) startPhase(Number(b.dataset.phase));
+});
+$('angleSlider').addEventListener('input', e => {
+  maxTiltDeg = Number(e.target.value);
+  $('angleVal').textContent = maxTiltDeg;
+  if (phase === 1) updateFrame(true);
+});
+$('startBtn').onclick = () => startPhase(0);
+$('pauseBtn').onclick = () => {
+  paused = !paused;
+  $('pauseBtn').textContent = paused ? (lang === 'zh' ? '▶ 继续' : '▶ Resume') : (lang === 'zh' ? '⏸ 暂停' : '⏸ Pause');
+};
+$('resetBtn').onclick = () => {
+  paused = true;
+  placeCard('center', 10, 0, true);
+  $('newsCard').style.opacity = '1';
+  $('tuckRipple').style.display = 'none';
+  $('targetDots').style.display = 'none';
+  $('newsCard').style.display = 'block';
+  $('farOverlay').style.display = 'none';
+  showHUD(lang === 'zh' ? '预览回正' : 'Neutral', lang === 'zh' ? '点击上方任意动作卡开始体验' : 'Pick a movement above to try');
+  setHold('—', lang === 'zh' ? '已暂停' : 'Paused');
+  setMiniHead(0, 0, lang === 'zh' ? '肩膀放松下沉' : 'Shoulders relaxed');
+};
+$('langBtn').onclick = () => {
+  lang = lang === 'zh' ? 'en' : 'zh';
+  $('langBtn').textContent = lang === 'zh' ? 'English' : '中文';
+  $('heroTitle').textContent = lang === 'zh' ? '桌面固定显示器 · 颈椎 + 眼睛双放松' : 'Desktop Neck Mobility & Eye Relief';
+  $('heroSub').textContent = lang === 'zh'
+    ? '显示器外框固定不动（参照系），里面的新闻焦点按医学指南移动、倾斜。下方可以调 10°–20° 倾斜幅度，点任意动作卡单独体验。'
+    : 'Built for fixed desktop monitors: content moves and tilts while your monitor frame stays fixed. Tune 10°–20° tilt and try each movement.';
+  $('startBtn').textContent = lang === 'zh' ? '▶ 开始完整桌面跟练' : '▶ Start Full Routine';
+  startPhase(phase);
+};
+
+// Initial neutral demo state
+setNewsItem(lang === 'zh' ? items()[0] : items()[0]);
+startPhase(0);
+paused = true;
+$('pauseBtn').textContent = '▶ 继续';
+showHUD(TITLES.zh[0], '点击「▶ 继续」或上方任意动作卡开始（默认停在左侧展示）');
+</script>
+</body>
+</html>

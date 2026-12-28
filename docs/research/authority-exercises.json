@@ -1,0 +1,507 @@
+{
+  "version": "1.0",
+  "updated": "2026-12-28",
+  "purpose_zh": "Shaking Head News 桌面颈部微休息应用——权威动作与禁忌参考库（附官方原始出处 URL，可直接在 App 中展示引用来源）",
+  "disclaimer_zh": "本应用提供基于公开权威健康指南的日常办公微休息与姿势活动建议，不构成医疗诊断或治疗方案。如有持续疼痛、外伤史、手麻无力或眩晕，请先咨询医生或物理治疗师。",
+  "disclaimer_en": "This app offers general desk micro-break and mobility guidance based on public health resources and is not medical advice or treatment. Consult a healthcare professional for persistent pain, injury history, numbness, weakness, or dizziness.",
+  "exercises": [
+    {
+      "id": "chin_tuck",
+      "name_zh": "下巴水平后缩（下巴内收）",
+      "name_en": "Chin Tuck (Chin Retraction)",
+      "category": "stability_endurance",
+      "category_label_zh": "深层颈肌耐力与姿势控制",
+      "target_zh": "激活颈深屈肌、改善头前倾姿势（Forward Head Posture），减少颈椎上段压力",
+      "target_en": "Activates deep cervical flexors and counteracts forward head posture",
+      "start_zh": "坐直或站直，肩膀放松下沉，眼睛平视前方，双耳位于肩膀正上方。",
+      "steps_zh": [
+        "保持下巴水平、目光不往下看，将下巴和头部沿水平方向向后平移（像挤出“双下巴”的动作）。",
+        "感到颈后上段轻微拉伸感时停住并保持。",
+        "缓慢放松回到起始位置，自然呼吸。"
+      ],
+      "guideline_hold_seconds": [
+        5,
+        10
+      ],
+      "routine_dose_note": "App 跟练建议：每次保持 5 秒、重复 5–6 次（约 40–50 秒），以舒适为准。",
+      "guideline_reps": "8–10 次（Cleveland Clinic 建议每天分几组进行）",
+      "breathing": "全程自然呼吸，不要憋气。",
+      "common_mistakes_zh": [
+        "做成低头点头（下巴往胸口掉）——正确动作眼睛始终平视前方",
+        "上身跟着往后仰倒——保持背部贴椅背不动",
+        "用力过猛挤到痛"
+      ],
+      "stop_if_zh": "出现头晕、恶心、视线模糊、手臂放射性麻痛或明显疼痛立即停止。",
+      "sources": [
+        {
+          "org": "Cleveland Clinic（克利夫兰医学中心）",
+          "title": "Posture & stretching guide (Chin tucks & Neck stretch)",
+          "url": "https://health.clevelandclinic.org/can-yoga-make-you-taller"
+        },
+        {
+          "org": "Spine-health（脊柱健康专业平台，医生审校）",
+          "title": "Stretches and Exercises for Neck Pain and Dizziness — Chin Tuck",
+          "url": "https://spine-health.com/conditions/neck-pain/stretches-and-exercises-neck-pain-and-dizziness"
+        },
+        {
+          "org": "NHS Cheshire and Merseyside（英国国家医疗服务体系）",
+          "title": "Neck Pain Advice Leaflet (csph0144)",
+          "url": "https://plr.cht.nhs.uk/uploads/1053/csph0144+v1+review+date+June+23+Neck+Pain+Advice+A4.pdf"
+        }
+      ]
+    },
+    {
+      "id": "neck_rotation",
+      "name_zh": "颈部左右慢转头（旋转拉伸）",
+      "name_en": "Gentle Neck Rotation",
+      "category": "mobility_stretch",
+      "category_label_zh": "活动度与肌肉舒缓",
+      "target_zh": "放松胸锁乳突肌与颈侧旋转肌群，缓解固定朝向屏幕造成的单侧僵硬",
+      "target_en": "Stretches sternocleidomastoid and cervical rotators after prolonged fixed gaze",
+      "start_zh": "坐直，下巴微收，双肩保持水平、自然放松（肩膀不要跟着头一起转）。",
+      "steps_zh": [
+        "在无痛范围内缓慢把头转向左侧，直到感觉颈侧和肩部有轻微牵拉感。",
+        "保持不动，自由呼吸，不要弹震、不要硬扳。",
+        "缓慢转回正中，再向另一侧重复。"
+      ],
+      "guideline_hold_seconds": [
+        5,
+        30
+      ],
+      "guideline_hold_detail_zh": "Mayo Clinic 办公拉伸指南：保持 15–30 秒；NHS 物理治疗手册：保持约 5 秒、重复 5–10 次。",
+      "routine_dose_note": "App 跟练建议：取中折衷保持 10–15 秒读一条新闻，左右各 2 轮（短时桌面微休息不宜单次硬撑极限角度）。",
+      "breathing": "保持时自由呼吸（Mayo 原话：Breathe freely as you hold each stretch），切勿憋气或弹震（be careful not to bounce）。",
+      "common_mistakes_zh": [
+        "肩膀跟着头一起转过去（耸肩/转肩借力）",
+        "转到疼痛极限角度硬撑",
+        "快速猛转头或弹震"
+      ],
+      "stop_if_zh": "出现头晕、视线发黑/模糊、手臂刺痛麻感立即停止并回到正中。",
+      "sources": [
+        {
+          "org": "Mayo Clinic（梅奥诊所）",
+          "title": "Video: Neck stretches for the workplace",
+          "url": "https://www.mayoclinic.org/healthy-lifestyle/adult-health/multimedia/neck-stretches/vid-20084697"
+        },
+        {
+          "org": "NHS Cheshire and Merseyside（英国国家医疗服务体系）",
+          "title": "Neck Pain Advice Leaflet (csph0144)",
+          "url": "https://plr.cht.nhs.uk/uploads/1053/csph0144+v1+review+date+June+23+Neck+Pain+Advice+A4.pdf"
+        }
+      ]
+    },
+    {
+      "id": "lateral_flexion",
+      "name_zh": "耳朵轻靠肩膀（颈部侧倾拉伸）",
+      "name_en": "Ear-to-Shoulder Lateral Tilt",
+      "category": "mobility_stretch",
+      "category_label_zh": "活动度与肌肉舒缓",
+      "target_zh": "拉伸上斜方肌与颈侧屈肌群，改善长期单侧歪头办公造成的紧张",
+      "target_en": "Stretches upper trapezius and lateral neck flexors",
+      "start_zh": "坐直或站直，背部挺直，双肩自然下沉放松。",
+      "steps_zh": [
+        "保持面部朝前（不要低头或仰头），将一侧耳朵缓慢向同侧肩膀靠近。",
+        "只让头动，肩膀保持原位下沉，不要耸肩去迎耳朵（Mayo 强调：Don't bring your shoulder up to your ear）。",
+        "感觉对侧颈侧轻微拉伸时保持，缓慢回正换另一侧。"
+      ],
+      "guideline_hold_seconds": [
+        5,
+        30
+      ],
+      "guideline_hold_detail_zh": "Mayo：15–30 秒；NHS 物理治疗手册：约 5 秒、重复 5–10 次（并强调避免下巴向前探 Avoid letting your chin poke forward）。",
+      "routine_dose_note": "App 跟练建议：保持 10–12 秒读一条短摘要，左右各 2 次。",
+      "breathing": "保持时自然缓慢呼吸。",
+      "common_mistakes_zh": [
+        "把肩膀耸起来凑向耳朵（失去拉伸效果）",
+        "下巴向前探出（头前倾代偿）",
+        "用手大力往下扳头（办公室自学版不需要手扳）"
+      ],
+      "stop_if_zh": "出现刺痛、放射性疼痛或手臂麻木立即停止。",
+      "sources": [
+        {
+          "org": "Mayo Clinic（梅奥诊所）",
+          "title": "Video: Neck stretches for the workplace",
+          "url": "https://www.mayoclinic.org/healthy-lifestyle/adult-health/multimedia/neck-stretches/vid-20084697"
+        },
+        {
+          "org": "NHS Cheshire and Merseyside（英国国家医疗服务体系）",
+          "title": "Neck Pain Advice Leaflet (csph0144)",
+          "url": "https://plr.cht.nhs.uk/uploads/1053/csph0144+v1+review+date+June+23+Neck+Pain+Advice+A4.pdf"
+        },
+        {
+          "org": "Cleveland Clinic（克利夫兰医学中心）",
+          "title": "Posture & stretching guide (Chin tucks & Neck stretch)",
+          "url": "https://health.clevelandclinic.org/can-yoga-make-you-taller"
+        }
+      ]
+    },
+    {
+      "id": "gentle_flexion",
+      "name_zh": "下巴轻靠胸口（温和低头后颈拉伸）",
+      "name_en": "Gentle Chin-to-Chest Flexion",
+      "category": "mobility_stretch",
+      "category_label_zh": "活动度与肌肉舒缓",
+      "target_zh": "拉伸颈后伸肌群与枕下肌群，放松后颈紧绷",
+      "target_en": "Gently stretches posterior neck extensors",
+      "start_zh": "坐直，肩膀保持端正平直（keeping your shoulders nice and straight）。",
+      "steps_zh": [
+        "缓慢将下巴向胸口方向低下（仅到轻微紧绷感处）。",
+        "保持时放松颈部、自由呼吸，不做弹震。",
+        "缓慢抬头回正。"
+      ],
+      "guideline_hold_seconds": [
+        5,
+        30
+      ],
+      "guideline_hold_detail_zh": "Mayo：15–30 秒；NHS 轻症放松：约 5 秒缓慢回正。",
+      "routine_dose_note": "App 跟练建议：作为可选舒缓动作，保持 5–10 秒即可，不做长时间大角度低头（避免加重头前倾代偿习惯），尤其有眩晕史者慎用。",
+      "breathing": "自由呼吸。",
+      "common_mistakes_zh": [
+        "把下巴后缩（Chin Tuck）和低头（Flexion）混为一谈：前者向后平移，本动作是向下低",
+        "长时间低头停留（本身就违背防久坐原则）"
+      ],
+      "stop_if_zh": "低头时头晕、手麻或肩颈放射痛立即停止。",
+      "sources": [
+        {
+          "org": "Mayo Clinic（梅奥诊所）",
+          "title": "Video: Neck stretches for the workplace",
+          "url": "https://www.mayoclinic.org/healthy-lifestyle/adult-health/multimedia/neck-stretches/vid-20084697"
+        },
+        {
+          "org": "NHS Cheshire and Merseyside（英国国家医疗服务体系）",
+          "title": "Neck Pain Advice Leaflet (csph0144)",
+          "url": "https://plr.cht.nhs.uk/uploads/1053/csph0144+v1+review+date+June+23+Neck+Pain+Advice+A4.pdf"
+        }
+      ]
+    },
+    {
+      "id": "shoulder_shrug_drop",
+      "name_zh": "耸肩—后沉放松",
+      "name_en": "Shoulder Shrug and Drop",
+      "category": "mobility_stretch",
+      "category_label_zh": "肩颈热身与放松",
+      "target_zh": "缓解耸肩习惯、放松上斜方肌上部，促进肩颈血液循环",
+      "target_en": "Relieves upper-trapezius guarding and promotes circulation",
+      "start_zh": "坐直或站直，双臂自然下垂。",
+      "steps_zh": [
+        "双肩向上轻轻耸起靠近耳朵。",
+        "然后有意识地把双肩向后、向下压沉放松。"
+      ],
+      "guideline_hold_seconds": [
+        1,
+        3
+      ],
+      "guideline_reps": "5–10 次（NHS 手册原文：lift your shoulders, push them down. Repeat 5-10 times）",
+      "routine_dose_note": "适合作为 3 分钟微休息的开场热身动作（约 20 秒）。",
+      "breathing": "耸起时自然吸气，下沉时缓慢呼气放松。",
+      "common_mistakes_zh": [
+        "只耸肩不压沉放松"
+      ],
+      "stop_if_zh": "肩部剧烈疼痛或关节卡住感时停止。",
+      "sources": [
+        {
+          "org": "NHS Cheshire and Merseyside（英国国家医疗服务体系）",
+          "title": "Neck Pain Advice Leaflet (csph0144)",
+          "url": "https://plr.cht.nhs.uk/uploads/1053/csph0144+v1+review+date+June+23+Neck+Pain+Advice+A4.pdf"
+        }
+      ]
+    },
+    {
+      "id": "scapular_retraction",
+      "name_zh": "肩胛骨后缩夹紧（扩胸收背）",
+      "name_en": "Scapular Retraction (Shoulder Blade Squeeze)",
+      "category": "stability_endurance",
+      "category_label_zh": "肩胛稳定与姿势训练",
+      "target_zh": "激活中下斜方肌与菱形肌，对抗圆肩驼背、减少颈椎代偿负担（符合 Cochrane/JOSPT 强调颈肩-肩胛区域共同训练的证据）",
+      "target_en": "Strengthens scapular retractors and thoracic postural support",
+      "start_zh": "坐直，双臂自然放在身体两侧或桌面，颈部保持中立（下巴微收不低头）。",
+      "steps_zh": [
+        "将两侧肩胛骨向后、向脊柱中线轻轻夹紧靠拢（像轻轻夹住一支笔）。",
+        "保持约 5 秒，然后缓慢放松。"
+      ],
+      "guideline_hold_seconds": [
+        5,
+        10
+      ],
+      "guideline_reps": "5–10 次（NHS 手册 Hold for approx. 5 seconds, repeat 5–10 times）",
+      "routine_dose_note": "App 跟练建议：5 秒保持 × 4–5 次（约 30 秒），无需任何器械，坐姿即可完成。",
+      "breathing": "不要憋气，保持正常呼吸节奏。",
+      "common_mistakes_zh": [
+        "为了夹肩胛骨而把头往后仰或向前探（保持颈部不动）"
+      ],
+      "stop_if_zh": "肩背尖锐疼痛时停止。",
+      "sources": [
+        {
+          "org": "NHS Cheshire and Merseyside（英国国家医疗服务体系）",
+          "title": "Neck Pain Advice Leaflet (csph0144)",
+          "url": "https://plr.cht.nhs.uk/uploads/1053/csph0144+v1+review+date+June+23+Neck+Pain+Advice+A4.pdf"
+        },
+        {
+          "org": "Cochrane Library（国际循证医学协作网）",
+          "title": "Exercise for Neck Pain (Cochrane Review CD004250)",
+          "url": "https://www.cochrane.org/evidence/CD004250_exercise-neck-pain"
+        },
+        {
+          "org": "JOSPT / APTA（美国物理治疗协会骨科分会临床实践指南）",
+          "title": "Neck Pain: Revision 2017 Clinical Practice Guidelines (Blanpied et al.)",
+          "url": "https://www.jospt.org/doi/full/10.2519/jospt.2017.0302"
+        }
+      ]
+    },
+    {
+      "id": "far_gaze_blink",
+      "name_zh": "远眺与自然眨眼（护眼放松）",
+      "name_en": "Distance Gaze and Natural Blinking",
+      "category": "eye_relaxation",
+      "category_label_zh": "视觉疲劳缓解",
+      "target_zh": "放松眼调节肌（睫状肌），恢复角膜表面泪膜湿润（AOA 指出电脑视觉综合征症状包含颈肩痛，护眼与护颈相互关联）",
+      "target_en": "Relaxes ocular accommodation and restores tear film moisture",
+      "start_zh": "坐姿自然，头颈回到舒适中立位，视线从屏幕移开。",
+      "steps_zh": [
+        "望向 6 米（20 英尺）以外的真实物体（窗外建筑、远处墙角或走廊尽头）。",
+        "保持 20 秒，期间自然地多眨眼几次（不要用力挤眼），让眼睛彻底放松调焦。"
+      ],
+      "guideline_hold_seconds": [
+        20,
+        20
+      ],
+      "routine_dose_note": "作为每段微休息的收尾（20 秒），或每 20 分钟电脑工作时穿插一次。注意：AOA 推荐该习惯，但 2023 年 RCT 显示“20 这个数字本身并非魔数”，关键在于定期打断持续近距聚焦与多眨眼。",
+      "breathing": "自然呼吸。",
+      "common_mistakes_zh": [
+        "只是在屏幕上切到另一个页面看（那还是近距离用眼）——必须把视线真正离开屏幕看向远处",
+        "防蓝光滤镜代替远眺（2023 Cochrane 综述：防蓝光镜片对电脑眼疲劳很可能无明显效果）"
+      ],
+      "stop_if_zh": "远眺时出现持续视物重影或眩晕，回到正常平视并休息。",
+      "sources": [
+        {
+          "org": "American Optometric Association (AOA，美国验光协会)",
+          "title": "Computer vision syndrome (CVS)",
+          "url": "https://www.aoa.org/healthy-eyes/eye-and-vision-conditions/computer-vision-syndrome"
+        },
+        {
+          "org": "OSHA（美国职业安全与健康管理局）",
+          "title": "Computer Workstations eTool — Monitors",
+          "url": "https://www.osha.gov/etools/computer-workstations/components/monitors"
+        }
+      ]
+    }
+  ],
+  "avoid_movements": [
+    {
+      "id": "fast_neck_circles",
+      "name_zh": "快速/大幅度 360° 甩头画圈（Neck Circles）",
+      "why_zh": "Spine-health 指出：头部后仰（伸展）与旋转叠加会对颈椎造成过度应力，并增加椎动脉压迫风险；物理治疗界普遍建议用分方向受控慢速转动替代整圈甩头。",
+      "sources": [
+        {
+          "org": "Spine-health",
+          "title": "Neck Stretches — Common Neck Stretch to Avoid (Neck circles)",
+          "url": "http://www.spine-health.com/conditions/neck-pain/neck-stretches"
+        }
+      ]
+    },
+    {
+      "id": "bouncing_force_pain",
+      "name_zh": "弹震式拉伸、憋气硬拉、强忍疼痛",
+      "why_zh": "Mayo Clinic 明确警示：保持拉伸时要自由呼吸、小心不要弹震；感到轻微牵拉是正常的，如果感到疼痛（pain）说明你做过头了（you've gone too far）。",
+      "sources": [
+        {
+          "org": "Mayo Clinic（梅奥诊所）",
+          "title": "Video: Neck stretches for the workplace",
+          "url": "https://www.mayoclinic.org/healthy-lifestyle/adult-health/multimedia/neck-stretches/vid-20084697"
+        }
+      ]
+    },
+    {
+      "id": "prolonged_static_posture",
+      "name_zh": "长时间固定一个姿势不动（包括把脖子锁死不动或长期戴颈托）",
+      "why_zh": "NHS 核心建议：‘little and often’（少量多次），每 15–20 分钟改变一下姿势或活动；JOSPT 指南建议减少颈托使用、鼓励恢复日常活动。",
+      "sources": [
+        {
+          "org": "NHS Cheshire and Merseyside（英国国家医疗服务体系）",
+          "title": "Neck Pain Advice Leaflet (csph0144)",
+          "url": "https://plr.cht.nhs.uk/uploads/1053/csph0144+v1+review+date+June+23+Neck+Pain+Advice+A4.pdf"
+        },
+        {
+          "org": "JOSPT / APTA（美国物理治疗协会骨科分会临床实践指南）",
+          "title": "Neck Pain: Revision 2017 Clinical Practice Guidelines (Blanpied et al.)",
+          "url": "https://www.jospt.org/doi/full/10.2519/jospt.2017.0302"
+        }
+      ]
+    },
+    {
+      "id": "prolonged_sideways_neck_turn",
+      "name_zh": "长时间把头歪向一侧办公（或显示器摆太偏侧）",
+      "why_zh": "OSHA 指出长时间头颈侧转办公会让颈部肌肉受力不均、增加疲劳与疼痛；显示器应放在正前方，左右偏转长期不应超过 35°。",
+      "sources": [
+        {
+          "org": "OSHA（美国职业安全与健康管理局）",
+          "title": "Computer Workstations eTool — Monitors",
+          "url": "https://www.osha.gov/etools/computer-workstations/components/monitors"
+        }
+      ]
+    }
+  ],
+  "bibliography": {
+    "mayo_neck": {
+      "org": "Mayo Clinic（梅奥诊所）",
+      "title": "Video: Neck stretches for the workplace",
+      "url": "https://www.mayoclinic.org/healthy-lifestyle/adult-health/multimedia/neck-stretches/vid-20084697",
+      "verified": "2026-12-28 实抓 HTTP 200 全文逐字核验"
+    },
+    "nhs_plr": {
+      "org": "NHS Cheshire and Merseyside（英国国家医疗服务体系）",
+      "title": "Neck Pain Advice Leaflet (csph0144)",
+      "url": "https://plr.cht.nhs.uk/uploads/1053/csph0144+v1+review+date+June+23+Neck+Pain+Advice+A4.pdf",
+      "verified": "2026-12-28 检索原文片段核验"
+    },
+    "nhs_berks_2026": {
+      "org": "Berkshire Healthcare NHS Foundation Trust",
+      "title": "Neck Pain Physiotherapy Information (bh1165o, Feb 2026)",
+      "url": "https://www.berkshirehealthcare.nhs.uk/media/lobiivr4/bh1165o-neck-pain-v1-feb-2026.pdf",
+      "verified": "2026-12-28 检索原文片段核验（2026年2月版）"
+    },
+    "cc_posture": {
+      "org": "Cleveland Clinic（克利夫兰医学中心）",
+      "title": "Posture & stretching guide (Chin tucks & Neck stretch)",
+      "url": "https://health.clevelandclinic.org/can-yoga-make-you-taller",
+      "verified": "2026-12-28 检索官方原文步骤核验"
+    },
+    "spine_chin": {
+      "org": "Spine-health（脊柱健康专业平台，医生审校）",
+      "title": "Stretches and Exercises for Neck Pain and Dizziness — Chin Tuck",
+      "url": "https://spine-health.com/conditions/neck-pain/stretches-and-exercises-neck-pain-and-dizziness",
+      "verified": "2026-12-28 检索原文片段核验"
+    },
+    "spine_circles": {
+      "org": "Spine-health",
+      "title": "Neck Stretches — Common Neck Stretch to Avoid (Neck circles)",
+      "url": "http://www.spine-health.com/conditions/neck-pain/neck-stretches",
+      "verified": "2026-12-28 检索原文片段核验"
+    },
+    "jospt_2017": {
+      "org": "JOSPT / APTA（美国物理治疗协会骨科分会临床实践指南）",
+      "title": "Neck Pain: Revision 2017 Clinical Practice Guidelines (Blanpied et al.)",
+      "url": "https://www.jospt.org/doi/full/10.2519/jospt.2017.0302",
+      "verified": "2026-12-28 检索官方期刊页核验"
+    },
+    "cochrane": {
+      "org": "Cochrane Library（国际循证医学协作网）",
+      "title": "Exercise for Neck Pain (Cochrane Review CD004250)",
+      "url": "https://www.cochrane.org/evidence/CD004250_exercise-neck-pain",
+      "verified": "2026-12-28 检索官方摘要核验"
+    },
+    "aoa_cvs": {
+      "org": "American Optometric Association (AOA，美国验光协会)",
+      "title": "Computer vision syndrome (CVS)",
+      "url": "https://www.aoa.org/healthy-eyes/eye-and-vision-conditions/computer-vision-syndrome",
+      "verified": "2026-12-28 实抓 HTTP 200 全文核验"
+    },
+    "osha_mon": {
+      "org": "OSHA（美国职业安全与健康管理局）",
+      "title": "Computer Workstations eTool — Monitors",
+      "url": "https://www.osha.gov/etools/computer-workstations/components/monitors",
+      "verified": "2026-12-28 实抓 HTTP 200 全文核验"
+    },
+    "plos_micro": {
+      "org": "PLOS ONE（同行评审期刊 Meta 分析）",
+      "title": "Give me a break! Systematic review and meta-analysis on micro-breaks",
+      "url": "https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0272460",
+      "verified": "2026-12-28 检索摘要核验"
+    },
+    "radwan_micro": {
+      "org": "Cogent Engineering / Radwan et al. (2022)",
+      "title": "Effects of active microbreaks on the physical and mental well-being of office workers: A systematic review",
+      "url": "https://www.tandfonline.com/doi/full/10.1080/23311916.2022.2026206",
+      "verified": "2026-12-28 检索全文摘要核验"
+    },
+    "plos_eor": {
+      "org": "PLOS ONE（眼-头协同研究）",
+      "title": "Eye-Head Coordination for Visual Cognitive Processing (Eye-Only Range)",
+      "url": "https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0121035",
+      "verified": "2026-12-28 检索原文片段核验"
+    },
+    "vision_rot": {
+      "org": "Vision Research (Elsevier, 2018)",
+      "title": "Reading sideways: Effects of egocentric and environmental orientation in a lexical decision task",
+      "url": "https://www.sciencedirect.com/science/article/pii/S0042698918301998",
+      "verified": "2026-12-28 检索正文引述核验"
+    },
+    "firth2007": {
+      "org": "Journal of AAPOS（美国小儿眼科与斜视学会期刊）/ PubMed PMID 17307684",
+      "title": "Tilt and reading speed (Firth, Machin & Watkins, 2007)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/17307684/",
+      "verified": "2026-12-28 实抓 PubMed 官方摘要原文核验"
+    },
+    "stahl1999": {
+      "org": "Experimental Brain Research / PubMed PMID 10333006",
+      "title": "Amplitude of human head movements associated with horizontal saccades (Stahl, 1999)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/10333006/",
+      "verified": "2026-12-28 NCBI E-utilities 实抓摘要核验"
+    },
+    "stahl2001": {
+      "org": "Experimental Brain Research / PubMed PMID 11206282",
+      "title": "Eye-head coordination and the variation of eye-movement accuracy with orbital eccentricity (Stahl, 2001)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/11206282/",
+      "verified": "2026-12-28 NCBI E-utilities 实抓摘要核验"
+    },
+    "teichert2023": {
+      "org": "JOSPT（物理治疗与运动医学权威期刊）",
+      "title": "Exercise for Preventing Neck Pain: A Systematic Review and Meta-analysis (Teichert et al., 2023)",
+      "url": "https://doi.org/10.2519/jospt.2023.12063",
+      "verified": "2026-12-28 交叉检索 DOI 核验（注：证据对应的是每周2-5次、每次20-60分钟的结构化运动，非单次3分钟微休息）"
+    },
+    "jospt_prev_2023": {
+      "org": "JOSPT（物理治疗与运动科学期刊，Crossref DOI 核实）",
+      "title": "Teichert, Karner, Döding et al. (2023): Effectiveness of Exercise Interventions for Preventing Neck Pain: A Systematic Review With Meta-analysis of Randomized Controlled Trials",
+      "url": "https://doi.org/10.2519/jospt.2023.12063",
+      "verified": "2026-12-28 Crossref 官方 API 核验标题/作者/年份",
+      "note": "证据对应的是每周2-5次、持续数月的结构化运动训练（防新发颈痛/剂量反应），非单次3分钟微休息，产品宣传须区分。"
+    },
+    "jospt_prev_2020": {
+      "org": "JOSPT（物理治疗与运动科学期刊，Crossref DOI 核实）",
+      "title": "Wilhelm, Donaldson, Griswold et al. (2020): The Effects of Exercise Dosage on Neck-Related Pain and Disability: A Systematic Review With Meta-analysis",
+      "url": "https://doi.org/10.2519/jospt.2020.9155",
+      "verified": "2026-12-28 Crossref 官方 API 核验标题/作者/年份",
+      "note": "证据对应的是每周2-5次、持续数月的结构化运动训练（防新发颈痛/剂量反应），非单次3分钟微休息，产品宣传须区分。"
+    }
+  },
+  "screen_tilt_evidence_note": {
+    "zh": "关于倾斜文字阅读的实验边界：Firth 等（2007, J AAPOS）实测发现，头部倾斜 15° 和 30°（文字随头保持相对水平）对阅读速度无显著影响；但文字与身体朝向失配时（例如文字斜 45° 而头没跟着斜那么多）阅读速度显著下降（45° 减慢 19 词/分、90° 减慢 36 词/分）。因此本应用设计原则为：倾斜角度仅用于非正文的引导提示或转场动画，正文阅读时文字保持 0° 水平且位于当前视线的正前方。",
+    "sources": [
+      {
+        "org": "Journal of AAPOS (Firth et al., 2007)",
+        "title": "Tilt and reading speed",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/17307684/"
+      },
+      {
+        "org": "Experimental Brain Research (Stahl 1999/2001)",
+        "title": "Horizontal saccade eye-head coordination",
+        "url": "https://pubmed.ncbi.nlm.nih.gov/10333006/"
+      }
+    ]
+  },
+  "red_flags_zh": {
+    "title": "出现以下情况请立即停止并就医（红旗警示 Red Flags）",
+    "items": [
+      "手臂或手掌进行性麻木、无力加重，握力下降或手指精细动作变笨拙",
+      "走路发飘不稳、踩棉花感，或大小便控制异常（需立即急诊排查脊髓受压）",
+      "转动或收下巴时出现明显头晕、天旋地转、复视/视物模糊、恶心或突发剧烈头痛",
+      "近期有颈部外伤、摔倒或碰撞史；或伴不明原因发热、夜间痛醒、体重骤降",
+      "颈部疼痛持续加重超过 2–4 周不缓解，或休息时疼痛剧烈"
+    ],
+    "sources": [
+      {
+        "org": "NHS Cheshire and Merseyside（英国国家医疗服务体系）",
+        "title": "Neck Pain Advice Leaflet (csph0144)",
+        "url": "https://plr.cht.nhs.uk/uploads/1053/csph0144+v1+review+date+June+23+Neck+Pain+Advice+A4.pdf",
+        "verified": "2026-12-28 检索原文片段核验"
+      },
+      {
+        "org": "Berkshire Healthcare NHS Foundation Trust",
+        "title": "Neck Pain Physiotherapy Information (bh1165o, Feb 2026)",
+        "url": "https://www.berkshirehealthcare.nhs.uk/media/lobiivr4/bh1165o-neck-pain-v1-feb-2026.pdf",
+        "verified": "2026-12-28 检索原文片段核验（2026年2月版）"
+      }
+    ]
+  }
+}
