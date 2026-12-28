@@ -10,9 +10,12 @@ import {
   Download,
   LogIn,
   LogOut,
+  Palette,
   Plus,
   RefreshCw,
   RotateCcw,
+  Rss,
+  SlidersHorizontal,
   Trash2,
   Upload,
 } from 'lucide-react'
@@ -183,20 +186,27 @@ export function SettingsClient() {
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">{t('settingsTitle')}</h1>
-        <p className="mt-1.5 text-sm text-[hsl(var(--muted-foreground))]">{t('settingsSubtitle')}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
+          {t('settingsSubtitle')}
+        </p>
       </div>
 
       {/* Rotation settings */}
-      <Card>
+      <Card className="shadow-[var(--shadow-md)]">
         <CardHeader>
-          <CardTitle>{t('settingsRotationTitle')}</CardTitle>
+          <CardTitle className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))]">
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            </span>
+            {t('settingsRotationTitle')}
+          </CardTitle>
           <CardDescription>{t('nonMedicalNotice')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center justify-between gap-4 rounded-2xl bg-[hsl(var(--surface-subtle)/0.7)] px-4 py-3.5">
             <div>
               <Label htmlFor="rotation-enabled">{t('settingsEnableRotation')}</Label>
-              <p className="text-xs text-[hsl(var(--muted-foreground))]">
+              <p className="mt-0.5 text-xs text-[hsl(var(--muted-foreground))]">
                 {t('settingsEnableRotationDesc')}
               </p>
             </div>
@@ -208,8 +218,8 @@ export function SettingsClient() {
           </div>
 
           {prefersReducedMotion && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
-              <span className="text-amber-800 dark:text-amber-200">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm">
+              <span className="text-amber-900 dark:text-amber-200">
                 {t('settingsReducedNotice')}
               </span>
               <div className="flex items-center gap-2">
@@ -246,46 +256,48 @@ export function SettingsClient() {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label>{t('intervalSec')}</Label>
-              <span className="font-mono text-sm text-[hsl(var(--muted-foreground))]">
-                {settings.rotationInterval} {t('secondsUnit')}
-              </span>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <Label>{t('intervalSec')}</Label>
+                <span className="rounded-md bg-[hsl(var(--surface-subtle))] px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-[hsl(var(--foreground))]">
+                  {settings.rotationInterval} {t('secondsUnit')}
+                </span>
+              </div>
+              <Slider
+                min={15}
+                max={300}
+                step={5}
+                value={[settings.rotationInterval]}
+                onValueChange={([value]) => {
+                  if (typeof value === 'number') updateSettings({ rotationInterval: value })
+                }}
+              />
             </div>
-            <Slider
-              min={15}
-              max={300}
-              step={5}
-              value={[settings.rotationInterval]}
-              onValueChange={([value]) => {
-                if (typeof value === 'number') updateSettings({ rotationInterval: value })
-              }}
-            />
+
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <Label>{t('maxAngleDeg')}</Label>
+                <span className="rounded-md bg-[hsl(var(--surface-subtle))] px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-[hsl(var(--foreground))]">
+                  {settings.maxAngle.toFixed(1)}° ({t('angleCapHint')})
+                </span>
+              </div>
+              <Slider
+                min={0.5}
+                max={5}
+                step={0.5}
+                value={[settings.maxAngle]}
+                onValueChange={([value]) => {
+                  if (typeof value === 'number') updateSettings({ maxAngle: value })
+                }}
+              />
+            </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label>{t('maxAngleDeg')}</Label>
-              <span className="font-mono text-sm text-[hsl(var(--muted-foreground))]">
-                {settings.maxAngle.toFixed(1)}° ({t('angleCapHint')})
-              </span>
-            </div>
-            <Slider
-              min={0.5}
-              max={5}
-              step={0.5}
-              value={[settings.maxAngle]}
-              onValueChange={([value]) => {
-                if (typeof value === 'number') updateSettings({ maxAngle: value })
-              }}
-            />
-          </div>
-
-          <div className="space-y-2 border-t border-[hsl(var(--border))] pt-4">
+          <div className="space-y-2.5 border-t border-[hsl(var(--border))] pt-4">
             <div className="flex items-center justify-between">
               <Label>{t('settingsDailyGoal')}</Label>
-              <span className="font-mono text-sm text-[hsl(var(--muted-foreground))]">
+              <span className="rounded-md bg-[hsl(var(--surface-subtle))] px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-[hsl(var(--foreground))]">
                 {dailyGoal} {t('settingsGoalUnit')}
               </span>
             </div>
@@ -300,13 +312,13 @@ export function SettingsClient() {
             />
           </div>
 
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center justify-between gap-4 rounded-2xl bg-[hsl(var(--surface-subtle)/0.7)] px-4 py-3.5">
             <div>
               <Label htmlFor="desktop-reminder" className="inline-flex items-center gap-1.5">
-                <Bell className="h-3.5 w-3.5 text-[hsl(var(--primary))]" />
+                <Bell className="h-3.5 w-3.5 text-[hsl(var(--primary))]" aria-hidden="true" />
                 {t('settingsDesktopReminder')}
               </Label>
-              <p className="text-xs text-[hsl(var(--muted-foreground))]">
+              <p className="mt-0.5 text-xs text-[hsl(var(--muted-foreground))]">
                 {t('settingsDesktopReminderDesc')}
               </p>
               {notifyMessage && (
@@ -323,11 +335,16 @@ export function SettingsClient() {
       </Card>
 
       {/* Appearance & Reading */}
-      <Card>
+      <Card className="shadow-[var(--shadow-md)]">
         <CardHeader>
-          <CardTitle>{t('settingsAppearanceTitle')}</CardTitle>
+          <CardTitle className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[hsl(var(--secondary)/0.12)] text-[hsl(var(--secondary))]">
+              <Palette className="h-4 w-4" aria-hidden="true" />
+            </span>
+            {t('settingsAppearanceTitle')}
+          </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-5">
+        <CardContent className="grid gap-5 sm:grid-cols-2">
           <div className="space-y-2">
             <Label>{t('settingsThemeLabel')}</Label>
             <div className="flex flex-wrap gap-2">
@@ -418,12 +435,17 @@ export function SettingsClient() {
       </Card>
 
       {/* RSS Management & OPML */}
-      <Card>
+      <Card className="shadow-[var(--shadow-md)]">
         <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle>{t('settingsRssTitle')}</CardTitle>
-              <CardDescription>{t('settingsRssDesc')}</CardDescription>
+              <CardTitle className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))]">
+                  <Rss className="h-4 w-4" aria-hidden="true" />
+                </span>
+                {t('settingsRssTitle')}
+              </CardTitle>
+              <CardDescription className="mt-1">{t('settingsRssDesc')}</CardDescription>
             </div>
             <div className="flex flex-wrap gap-2">
               <input
@@ -434,22 +456,22 @@ export function SettingsClient() {
                 onChange={(e) => void handleOpmlImport(e)}
               />
               <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
-                <Upload className="h-3.5 w-3.5" />
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('importOpml')}
               </Button>
               <Button variant="outline" size="sm" onClick={handleOpmlExport}>
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('exportOpml')}
               </Button>
               <Button variant="ghost" size="sm" onClick={resetRssSources}>
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('resetDefaults')}
               </Button>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-2 sm:grid-cols-[180px_1fr_auto]">
+          <div className="grid gap-2.5 sm:grid-cols-[180px_1fr_auto]">
             <Input
               placeholder={t('rssNamePlaceholder')}
               value={newName}
@@ -461,28 +483,29 @@ export function SettingsClient() {
               onChange={(e) => setNewUrl(e.target.value)}
             />
             <Button onClick={handleAddRss}>
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4" aria-hidden="true" />
               {t('rssAddButton')}
             </Button>
           </div>
 
           {rssMessage && (
             <p
+              role="status"
               className={
                 rssMessage.kind === 'ok'
-                  ? 'text-xs text-[hsl(var(--primary))]'
-                  : 'text-xs text-[hsl(var(--destructive))]'
+                  ? 'text-xs font-medium text-[hsl(var(--primary))]'
+                  : 'text-xs font-medium text-[hsl(var(--destructive))]'
               }
             >
               {rssMessage.text}
             </p>
           )}
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {rssSources.map((source, index) => (
               <div
                 key={source.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[hsl(var(--border))] px-3 py-2.5"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--border)/0.85)] bg-[hsl(var(--background)/0.55)] px-4 py-3 transition-colors hover:border-[hsl(var(--primary)/0.4)] hover:bg-[hsl(var(--card))]"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <Switch
@@ -501,31 +524,31 @@ export function SettingsClient() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8"
+                    className="h-8 w-8 rounded-lg"
                     disabled={index === 0}
                     onClick={() => moveSource(index, -1)}
                     aria-label={t('moveUp')}
                   >
-                    <ArrowUp className="h-3.5 w-3.5" />
+                    <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                   </Button>
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8"
+                    className="h-8 w-8 rounded-lg"
                     disabled={index === rssSources.length - 1}
                     onClick={() => moveSource(index, 1)}
                     aria-label={t('moveDown')}
                   >
-                    <ArrowDown className="h-3.5 w-3.5" />
+                    <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                   </Button>
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 text-[hsl(var(--destructive))]"
+                    className="h-8 w-8 rounded-lg text-[hsl(var(--destructive))]"
                     onClick={() => removeSource(source.id)}
                     aria-label={t('remove')}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </Button>
                 </div>
               </div>
@@ -535,19 +558,23 @@ export function SettingsClient() {
       </Card>
 
       {/* Firebase Account & Cloud Sync */}
-      <Card>
+      <Card className="shadow-[var(--shadow-md)]">
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle className="flex items-center gap-2">
-                {isConfigured ? (
-                  <Cloud className="h-5 w-5 text-[hsl(var(--primary))]" />
-                ) : (
-                  <CloudOff className="h-5 w-5 text-[hsl(var(--muted-foreground))]" />
-                )}
+              <CardTitle className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))]">
+                  {isConfigured ? (
+                    <Cloud className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <CloudOff className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
+                  )}
+                </span>
                 {t('settingsCloudTitle')}
               </CardTitle>
-              <CardDescription>{isConfigured ? t('cloudMode') : t('guestMode')}</CardDescription>
+              <CardDescription className="mt-1">
+                {isConfigured ? t('cloudMode') : t('guestMode')}
+              </CardDescription>
             </div>
             <Badge variant={isConfigured ? 'default' : 'secondary'}>
               {isConfigured ? 'Firebase Auth + Firestore' : 'Local Only'}
@@ -556,27 +583,34 @@ export function SettingsClient() {
         </CardHeader>
         <CardContent className="space-y-4">
           {!isConfigured ? (
-            <p className="rounded-xl bg-[hsl(var(--muted)/0.7)] p-4 text-sm text-[hsl(var(--muted-foreground))]">
+            <p className="rounded-2xl bg-[hsl(var(--surface-subtle))] p-4 text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
               {t('settingsGuestBanner')}
             </p>
           ) : !user ? (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-[hsl(var(--muted-foreground))]">{t('settingsSignInHint')}</p>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[hsl(var(--surface-subtle))] p-4">
+              <p className="text-sm text-[hsl(var(--muted-foreground))]">
+                {t('settingsSignInHint')}
+              </p>
               <Button onClick={() => void signInWithGoogle()}>
-                <LogIn className="h-4 w-4" />
+                <LogIn className="h-4 w-4" aria-hidden="true" />
                 {t('signInGoogle')}
               </Button>
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[hsl(var(--surface-subtle))] p-4">
                 <div className="flex items-center gap-3">
-                  <Avatar className="h-10 w-10 border border-[hsl(var(--border))]">
-                    <AvatarImage src={user.photoURL || undefined} alt={user.displayName || 'User'} />
+                  <Avatar className="h-10 w-10 border border-[hsl(var(--border))] shadow-[var(--shadow-sm)]">
+                    <AvatarImage
+                      src={user.photoURL || undefined}
+                      alt={user.displayName || 'User'}
+                    />
                     <AvatarFallback>{user.email?.[0]?.toUpperCase() || 'G'}</AvatarFallback>
                   </Avatar>
                   <div>
-                    <div className="font-medium">{user.displayName || t('googleUserFallback')}</div>
+                    <div className="font-medium">
+                      {user.displayName || t('googleUserFallback')}
+                    </div>
                     <div className="text-xs text-[hsl(var(--muted-foreground))]">{user.email}</div>
                   </div>
                 </div>
@@ -587,11 +621,16 @@ export function SettingsClient() {
                     onClick={() => void syncNow()}
                     disabled={isSyncing}
                   >
-                    <RefreshCw className={isSyncing ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />
+                    <RefreshCw
+                      className={
+                        isSyncing ? 'h-3.5 w-3.5 motion-safe:animate-spin' : 'h-3.5 w-3.5'
+                      }
+                      aria-hidden="true"
+                    />
                     {isSyncing ? t('syncing') : t('syncNow')}
                   </Button>
                   <Button variant="ghost" size="sm" onClick={() => void signOutUser()}>
-                    <LogOut className="h-3.5 w-3.5" />
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                     {t('signOut')}
                   </Button>
                 </div>
@@ -606,7 +645,10 @@ export function SettingsClient() {
           )}
 
           {(authError || syncError) && (
-            <p className="rounded-lg bg-[hsl(var(--destructive)/0.1)] px-3 py-2 text-xs text-[hsl(var(--destructive))]">
+            <p
+              role="alert"
+              className="rounded-xl bg-[hsl(var(--destructive)/0.1)] px-3.5 py-2.5 text-xs font-medium text-[hsl(var(--destructive))]"
+            >
               {authError || syncError}
             </p>
           )}

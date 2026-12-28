@@ -1,6 +1,6 @@
 {
   "name": "shaking-head-news-google",
-  "version": "1.0.0",
+  "version": "2026.12.28",
   "private": true,
   "description": "Shaking Head News (摇头新闻) — Pure Google Cloud Edition (Next.js 16 App Router + Cloud Run + Firestore + Firebase Auth)",
   "engines": {

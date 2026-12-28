@@ -98,12 +98,21 @@ export function tryConsumeRefreshCooldown(
 
 /**
  * Extract a stable client IP key from Cloud Run / reverse-proxy headers.
+ *
+ * On Google Cloud Run (behind Google Front End), GFE appends the connecting
+ * client's real IP to the end of `X-Forwarded-For`, so reading the rightmost
+ * entry prevents clients from bypassing per-IP rate limits with a spoofed
+ * leading `X-Forwarded-For` header.
  */
 export function getClientIpKey(request: Pick<NextRequest, 'headers'>): string {
   const forwarded = request.headers.get('x-forwarded-for')
   if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim()
-    if (first) return first.slice(0, 64)
+    const parts = forwarded
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean)
+    const rightmost = parts[parts.length - 1]
+    if (rightmost) return rightmost.slice(0, 64)
   }
 
   const realIp = request.headers.get('x-real-ip')?.trim()

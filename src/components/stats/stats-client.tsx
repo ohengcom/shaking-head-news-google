@@ -2,7 +2,7 @@
 
 import { useId, useState } from 'react'
 import { useTheme } from 'next-themes'
-import { Activity, CheckCircle2, Clock, RotateCw, TrendingUp } from 'lucide-react'
+import { Activity, CheckCircle2, Clock, RotateCw, Target, TrendingUp } from 'lucide-react'
 import { useAppSettings } from '@/components/app-settings-provider'
 import { useI18n } from '@/lib/i18n'
 import { formatMinutes, formatShortDate, getRecentDateKeys } from '@/lib/utils'
@@ -37,6 +37,7 @@ function AccessibleBarSvg({
   title,
   unit,
   color,
+  colorEnd,
   gridColor,
   textColor,
   hint,
@@ -46,14 +47,18 @@ function AccessibleBarSvg({
   title: string
   unit: string
   color: string
+  colorEnd: string
   gridColor: string
   textColor: string
   hint: string
 }) {
   const titleId = useId()
+  const gradId = useId()
   const [activeIdx, setActiveIdx] = useState<number | null>(null)
 
-  const values = points.map((p) => (metric === 'minutes' ? Math.round(p.minutes * 10) / 10 : p.rotations))
+  const values = points.map((p) =>
+    metric === 'minutes' ? Math.round(p.minutes * 10) / 10 : p.rotations
+  )
   const ticks = buildTicks(Math.max(1, ...values))
   const yMax = ticks[ticks.length - 1] || 4
   const yFor = (val: number) => PAD_TOP + PLOT_HEIGHT - (val / yMax) * PLOT_HEIGHT
@@ -63,11 +68,18 @@ function AccessibleBarSvg({
   const activeValue = activeIdx !== null ? values[activeIdx] : null
 
   return (
-    <figure className="space-y-2.5">
-      <div className="min-h-5 text-xs text-[hsl(var(--muted-foreground))]" aria-live="polite">
-        {activePoint && activeValue !== null
-          ? `${activePoint.dateKey}: ${activeValue} ${unit}`
-          : hint}
+    <figure className="space-y-3">
+      <div
+        className="inline-flex min-h-6 items-center rounded-full bg-[hsl(var(--surface-subtle))] px-3 py-0.5 text-xs font-medium tabular-nums text-[hsl(var(--muted-foreground))]"
+        aria-live="polite"
+      >
+        {activePoint && activeValue !== null ? (
+          <span className="text-[hsl(var(--foreground))]">
+            {activePoint.dateKey}: {activeValue} {unit}
+          </span>
+        ) : (
+          hint
+        )}
       </div>
       <svg
         viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
@@ -77,6 +89,12 @@ function AccessibleBarSvg({
         onMouseLeave={() => setActiveIdx(null)}
       >
         <title id={titleId}>{title}</title>
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity="1" />
+            <stop offset="100%" stopColor={colorEnd} stopOpacity="0.65" />
+          </linearGradient>
+        </defs>
         {ticks.map((tick) => {
           const y = yFor(tick)
           return (
@@ -101,7 +119,7 @@ function AccessibleBarSvg({
           const centerX = PAD_LEFT + slotWidth * idx + slotWidth / 2
           const barX = centerX - barWidth / 2
           const barY = yFor(val)
-          const barHeight = Math.max(2, PAD_TOP + PLOT_HEIGHT - barY)
+          const barHeight = Math.max(3, PAD_TOP + PLOT_HEIGHT - barY)
           const isActive = activeIdx === idx
           return (
             <g
@@ -109,7 +127,7 @@ function AccessibleBarSvg({
               tabIndex={0}
               role="img"
               aria-label={`${point.dateKey}: ${val} ${unit}`}
-              className="cursor-pointer outline-none focus-visible:opacity-100"
+              className="cursor-pointer outline-none"
               onMouseEnter={() => setActiveIdx(idx)}
               onFocus={() => setActiveIdx(idx)}
               onBlur={() => setActiveIdx(null)}
@@ -119,16 +137,19 @@ function AccessibleBarSvg({
                 y={barY}
                 width={barWidth}
                 height={barHeight}
-                rx={4}
-                fill={color}
-                opacity={isActive ? 1 : 0.84}
+                rx={6}
+                fill={`url(#${gradId})`}
+                opacity={isActive ? 1 : 0.85}
+                stroke={isActive ? color : 'none'}
+                strokeWidth={isActive ? 1.5 : 0}
               />
               <text
                 x={centerX}
                 y={CHART_HEIGHT - 8}
                 textAnchor="middle"
                 fontSize={11}
-                fill={textColor}
+                fontWeight={isActive ? 600 : 400}
+                fill={isActive ? color : textColor}
               >
                 {point.label}
               </text>
@@ -175,6 +196,7 @@ function AccessibleTrendSvg({
   hint: string
 }) {
   const titleId = useId()
+  const areaGradId = useId()
   const [activeIdx, setActiveIdx] = useState<number | null>(null)
 
   const maxVal = Math.max(
@@ -190,8 +212,12 @@ function AccessibleTrendSvg({
 
   const minCoords = points.map((p, i) => ({ x: xFor(i), y: yFor(Math.round(p.minutes)) }))
   const rotCoords = points.map((p, i) => ({ x: xFor(i), y: yFor(p.rotations) }))
-  const minPath = minCoords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ')
-  const rotPath = rotCoords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ')
+  const minPath = minCoords
+    .map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+    .join(' ')
+  const rotPath = rotCoords
+    .map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+    .join(' ')
   const firstMin = minCoords[0]
   const lastMin = minCoords[minCoords.length - 1]
   const areaPath =
@@ -203,19 +229,28 @@ function AccessibleTrendSvg({
   const activePoint = activeIdx !== null ? points[activeIdx] : null
 
   return (
-    <figure className="space-y-2.5">
+    <figure className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-4 text-[hsl(var(--muted-foreground))]">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: primaryColor }} />
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <span
+              className="inline-block h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: primaryColor }}
+            />
             {minutesUnit}
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: secondaryColor }} />
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <span
+              className="inline-block h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: secondaryColor }}
+            />
             {timesUnit}
           </span>
         </div>
-        <span className="font-medium text-[hsl(var(--foreground))]" aria-live="polite">
+        <span
+          className="rounded-full bg-[hsl(var(--surface-subtle))] px-3 py-0.5 font-medium tabular-nums text-[hsl(var(--foreground))]"
+          aria-live="polite"
+        >
           {activePoint
             ? `${activePoint.dateKey}: ${formatMinutes(activePoint.minutes * 60)} ${minutesUnit} · ${activePoint.rotations} ${timesUnit}`
             : hint}
@@ -230,6 +265,12 @@ function AccessibleTrendSvg({
         onMouseLeave={() => setActiveIdx(null)}
       >
         <title id={titleId}>{title}</title>
+        <defs>
+          <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={primaryColor} stopOpacity="0.24" />
+            <stop offset="100%" stopColor={primaryColor} stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
         {ticks.map((tick) => {
           const y = yFor(tick)
           return (
@@ -250,9 +291,23 @@ function AccessibleTrendSvg({
           )
         })}
 
-        {areaPath && <path d={areaPath} fill={primaryColor} fillOpacity={0.1} />}
-        <path d={minPath} fill="none" stroke={primaryColor} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-        <path d={rotPath} fill="none" stroke={secondaryColor} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        {areaPath && <path d={areaPath} fill={`url(#${areaGradId})`} />}
+        <path
+          d={minPath}
+          fill="none"
+          stroke={primaryColor}
+          strokeWidth={2.25}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d={rotPath}
+          fill="none"
+          stroke={secondaryColor}
+          strokeWidth={2.25}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
 
         {points.map((point, idx) => {
           const cx = xFor(idx)
@@ -276,10 +331,37 @@ function AccessibleTrendSvg({
                 height={PLOT_HEIGHT}
                 fill="transparent"
               />
-              <circle cx={cx} cy={yFor(Math.round(point.minutes))} r={isActive ? 4.5 : 2.5} fill={primaryColor} />
-              <circle cx={cx} cy={yFor(point.rotations)} r={isActive ? 4.5 : 2.5} fill={secondaryColor} />
+              {isActive && (
+                <line
+                  x1={cx}
+                  y1={PAD_TOP}
+                  x2={cx}
+                  y2={PAD_TOP + PLOT_HEIGHT}
+                  stroke={gridColor}
+                  strokeDasharray="2 2"
+                  strokeWidth={1}
+                />
+              )}
+              <circle
+                cx={cx}
+                cy={yFor(Math.round(point.minutes))}
+                r={isActive ? 5 : 2.5}
+                fill={primaryColor}
+              />
+              <circle
+                cx={cx}
+                cy={yFor(point.rotations)}
+                r={isActive ? 5 : 2.5}
+                fill={secondaryColor}
+              />
               {showLabel && (
-                <text x={cx} y={CHART_HEIGHT - 8} textAnchor="middle" fontSize={11} fill={textColor}>
+                <text
+                  x={cx}
+                  y={CHART_HEIGHT - 8}
+                  textAnchor="middle"
+                  fontSize={11}
+                  fill={textColor}
+                >
                   {point.label}
                 </text>
               )}
@@ -313,97 +395,115 @@ export function StatsClient() {
 
   const totalMinutes7d = series7d.reduce((sum, item) => sum + item.minutes, 0)
   const totalRotations7d = series7d.reduce((sum, item) => sum + item.rotations, 0)
-  const goalPct = Math.min(100, Math.round((todayStats.rotationCount / Math.max(1, dailyGoal)) * 100))
+  const goalPct = Math.min(
+    100,
+    Math.round((todayStats.rotationCount / Math.max(1, dailyGoal)) * 100)
+  )
   const goalReached = todayStats.rotationCount >= dailyGoal
 
   const isDark = resolvedTheme === 'dark'
   const palette = {
-    primary: isDark ? '#34d399' : '#0f766e',
+    primary: isDark ? '#34d399' : '#0b8763',
+    primaryEnd: isDark ? '#059669' : '#10b981',
     secondary: isDark ? '#60a5fa' : '#2563eb',
-    grid: isDark ? '#334155' : '#e2e8f0',
+    secondaryEnd: isDark ? '#3b82f6' : '#60a5fa',
+    grid: isDark ? '#273449' : '#e2e8f0',
     text: isDark ? '#94a3b8' : '#64748b',
   }
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">{t('statsTitle')}</h1>
-          <p className="mt-1.5 text-sm text-[hsl(var(--muted-foreground))]">{t('statsSubtitle')}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
+            {t('statsSubtitle')}
+          </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="inline-flex items-center gap-1 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--surface-subtle))] p-1 shadow-[var(--shadow-sm)]">
           <Button
             size="sm"
-            variant={range === '7d' ? 'default' : 'outline'}
+            variant={range === '7d' ? 'default' : 'ghost'}
             onClick={() => setRange('7d')}
+            className="rounded-xl"
           >
             {t('statsRange7d')}
           </Button>
           <Button
             size="sm"
-            variant={range === '30d' ? 'default' : 'outline'}
+            variant={range === '30d' ? 'default' : 'ghost'}
             onClick={() => setRange('30d')}
+            className="rounded-xl"
           >
             {t('statsRange30d')}
           </Button>
         </div>
       </div>
 
+      {/* 4 Elevated Soft-UI KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5">
-              <Clock className="h-4 w-4 text-[hsl(var(--primary))]" />
-              {t('statsTodayMinutes')}
-            </CardDescription>
-            <CardTitle className="font-mono text-3xl">
+        <Card className="shn-card-lift hover:shadow-[var(--shadow-md)]">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between gap-2">
+              <CardDescription>{t('statsTodayMinutes')}</CardDescription>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))]">
+                <Clock className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+            <CardTitle className="pt-1 font-mono text-3xl font-bold tabular-nums">
               {formatMinutes(todayStats.readingSeconds)}
-              <span className="ml-1 text-sm font-normal text-[hsl(var(--muted-foreground))]">
+              <span className="ml-1.5 text-sm font-normal text-[hsl(var(--muted-foreground))]">
                 {t('statsMinutesUnit')}
               </span>
             </CardTitle>
           </CardHeader>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5">
-              <RotateCw className="h-4 w-4 text-[hsl(var(--primary))]" />
-              {t('statsTodayRotations')}
-            </CardDescription>
-            <CardTitle className="font-mono text-3xl">
+        <Card className="shn-card-lift hover:shadow-[var(--shadow-md)]">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between gap-2">
+              <CardDescription>{t('statsTodayRotations')}</CardDescription>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))]">
+                <RotateCw className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+            <CardTitle className="pt-1 font-mono text-3xl font-bold tabular-nums">
               {todayStats.rotationCount}
-              <span className="ml-1 text-sm font-normal text-[hsl(var(--muted-foreground))]">
+              <span className="ml-1.5 text-sm font-normal text-[hsl(var(--muted-foreground))]">
                 {t('statsTimesUnit')}
               </span>
             </CardTitle>
           </CardHeader>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5">
-              <TrendingUp className="h-4 w-4 text-[hsl(var(--secondary))]" />
-              {t('stats7dMinutes')}
-            </CardDescription>
-            <CardTitle className="font-mono text-3xl">
+        <Card className="shn-card-lift hover:shadow-[var(--shadow-md)]">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between gap-2">
+              <CardDescription>{t('stats7dMinutes')}</CardDescription>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[hsl(var(--secondary)/0.12)] text-[hsl(var(--secondary))]">
+                <TrendingUp className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+            <CardTitle className="pt-1 font-mono text-3xl font-bold tabular-nums">
               {formatMinutes(totalMinutes7d * 60)}
-              <span className="ml-1 text-sm font-normal text-[hsl(var(--muted-foreground))]">
+              <span className="ml-1.5 text-sm font-normal text-[hsl(var(--muted-foreground))]">
                 {t('statsMinutesUnit')}
               </span>
             </CardTitle>
           </CardHeader>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5">
-              <Activity className="h-4 w-4 text-[hsl(var(--secondary))]" />
-              {t('stats7dRotations')}
-            </CardDescription>
-            <CardTitle className="font-mono text-3xl">
+        <Card className="shn-card-lift hover:shadow-[var(--shadow-md)]">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between gap-2">
+              <CardDescription>{t('stats7dRotations')}</CardDescription>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[hsl(var(--secondary)/0.12)] text-[hsl(var(--secondary))]">
+                <Activity className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+            <CardTitle className="pt-1 font-mono text-3xl font-bold tabular-nums">
               {totalRotations7d}
-              <span className="ml-1 text-sm font-normal text-[hsl(var(--muted-foreground))]">
+              <span className="ml-1.5 text-sm font-normal text-[hsl(var(--muted-foreground))]">
                 {t('statsTimesUnit')}
               </span>
             </CardTitle>
@@ -412,25 +512,35 @@ export function StatsClient() {
       </div>
 
       {/* Daily Goal Progress */}
-      <Card>
-        <CardContent className="space-y-2.5 pt-5">
+      <Card className="shadow-[var(--shadow-md)]">
+        <CardContent className="space-y-3 pt-5 sm:pt-6">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="font-medium">{t('statsGoalProgress')}</span>
+            <span className="inline-flex items-center gap-2 font-semibold">
+              <Target className="h-4 w-4 text-[hsl(var(--primary))]" aria-hidden="true" />
+              {t('statsGoalProgress')}
+            </span>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs text-[hsl(var(--muted-foreground))]">
+              <span className="rounded-full bg-[hsl(var(--surface-subtle))] px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums text-[hsl(var(--foreground))]">
                 {todayStats.rotationCount} / {dailyGoal} ({goalPct}%)
               </span>
               {goalReached && (
                 <Badge variant="default" className="gap-1">
-                  <CheckCircle2 className="h-3 w-3" />
+                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                   {t('statsGoalReached')}
                 </Badge>
               )}
             </div>
           </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-[hsl(var(--muted))]">
+          <div
+            role="progressbar"
+            aria-label={t('statsGoalProgress')}
+            aria-valuenow={todayStats.rotationCount}
+            aria-valuemin={0}
+            aria-valuemax={dailyGoal}
+            className="h-3 w-full overflow-hidden rounded-full bg-[hsl(var(--muted))]"
+          >
             <div
-              className="h-full rounded-full bg-[hsl(var(--primary))] transition-all duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-[hsl(var(--primary))] to-[hsl(var(--secondary))] transition-[width] duration-500"
               style={{ width: `${goalPct}%` }}
             />
           </div>
@@ -439,7 +549,7 @@ export function StatsClient() {
 
       {range === '7d' ? (
         <div className="grid gap-4 md:grid-cols-2">
-          <Card>
+          <Card className="shadow-[var(--shadow-md)]">
             <CardHeader>
               <CardTitle className="text-base">{t('statsChartMinutesTitle')}</CardTitle>
               <CardDescription>{t('statsChartDesc')}</CardDescription>
@@ -451,6 +561,7 @@ export function StatsClient() {
                 title={t('statsChartMinutesTitle')}
                 unit={t('statsMinutesUnit')}
                 color={palette.primary}
+                colorEnd={palette.primaryEnd}
                 gridColor={palette.grid}
                 textColor={palette.text}
                 hint={t('statsChartHint')}
@@ -458,7 +569,7 @@ export function StatsClient() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="shadow-[var(--shadow-md)]">
             <CardHeader>
               <CardTitle className="text-base">{t('statsChartRotationsTitle')}</CardTitle>
               <CardDescription>{t('statsChartDesc')}</CardDescription>
@@ -470,6 +581,7 @@ export function StatsClient() {
                 title={t('statsChartRotationsTitle')}
                 unit={t('statsTimesUnit')}
                 color={palette.secondary}
+                colorEnd={palette.secondaryEnd}
                 gridColor={palette.grid}
                 textColor={palette.text}
                 hint={t('statsChartHint')}
@@ -478,7 +590,7 @@ export function StatsClient() {
           </Card>
         </div>
       ) : (
-        <Card>
+        <Card className="shadow-[var(--shadow-md)]">
           <CardHeader>
             <CardTitle className="text-base">{t('statsChartDualTitle')}</CardTitle>
             <CardDescription>{t('statsChartDesc')}</CardDescription>

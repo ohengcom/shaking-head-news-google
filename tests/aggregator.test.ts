@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as dns from 'node:dns'
 import {
   clearAggregatorCache,
   fetchAiNewsRaw,
   fetchDaily60sRaw,
+  getCachedRssFeed,
   getHomeData,
   getHotBoard,
   getShanghaiDateParts,
@@ -13,22 +15,23 @@ describe('aggregator', () => {
   const originalWorkerEnabled = process.env.SIXTY_S_WORKER_ENABLED
   const originalWorkerBaseUrl = process.env.SIXTY_S_WORKER_BASE_URL
   const originalWorkerApiKey = process.env.SIXTY_S_WORKER_API_KEY
+  const originalHotListBaseUrl = process.env.HOT_LIST_API_BASE_URL
+  const originalHotListApiKey = process.env.HOT_LIST_API_KEY
 
   const restoreWorkerEnv = () => {
-    if (originalWorkerEnabled === undefined) {
-      delete process.env.SIXTY_S_WORKER_ENABLED
-    } else {
-      process.env.SIXTY_S_WORKER_ENABLED = originalWorkerEnabled
-    }
-    if (originalWorkerBaseUrl === undefined) {
-      delete process.env.SIXTY_S_WORKER_BASE_URL
-    } else {
-      process.env.SIXTY_S_WORKER_BASE_URL = originalWorkerBaseUrl
-    }
-    if (originalWorkerApiKey === undefined) {
-      delete process.env.SIXTY_S_WORKER_API_KEY
-    } else {
-      process.env.SIXTY_S_WORKER_API_KEY = originalWorkerApiKey
+    const pairs: Array<[string, string | undefined]> = [
+      ['SIXTY_S_WORKER_ENABLED', originalWorkerEnabled],
+      ['SIXTY_S_WORKER_BASE_URL', originalWorkerBaseUrl],
+      ['SIXTY_S_WORKER_API_KEY', originalWorkerApiKey],
+      ['HOT_LIST_API_BASE_URL', originalHotListBaseUrl],
+      ['HOT_LIST_API_KEY', originalHotListApiKey],
+    ]
+    for (const [key, value] of pairs) {
+      if (value === undefined) {
+        delete process.env[key]
+      } else {
+        process.env[key] = value
+      }
     }
   }
 
@@ -155,6 +158,9 @@ describe('aggregator', () => {
     beforeEach(() => {
       delete process.env.SIXTY_S_WORKER_ENABLED
       delete process.env.SIXTY_S_WORKER_BASE_URL
+      delete process.env.SIXTY_S_WORKER_API_KEY
+      delete process.env.HOT_LIST_API_BASE_URL
+      delete process.env.HOT_LIST_API_KEY
     })
 
     it('uses Worker /v3/60s directly without calling static CDN fallback URLs', async () => {
@@ -333,15 +339,92 @@ describe('aggregator', () => {
       expect(customCalls[0]).toContain('limit=30')
     })
 
-    it('uses Worker /v3/it-news before IT之家 RSS when AI-Bot fails, and keeps bili direct', async () => {
+    it('uses Worker /v3/ai-news?all=true as primary AI news source and Worker for bili/quark/it-news', async () => {
       const calledUrls: string[] = []
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
         const url = typeof input === 'string' ? input : input.toString()
         calledUrls.push(url)
+        if (url === 'https://60s.oheng.com/v3/ai-news?all=true') {
+          return new Response(
+            JSON.stringify({
+              date: '2026-12-28',
+              news: [
+                {
+                  title: 'Worker AI 快讯',
+                  description: '来自自托管 60s v3',
+                  url: 'https://example.com/ai-1',
+                  source: 'AI-Bot',
+                  date: '2026-12-28',
+                },
+              ],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          )
+        }
+        if (url.split('?')[0] === 'https://60s.oheng.com/v3/bili') {
+          return new Response(
+            JSON.stringify([{ title: 'B站 Worker 热搜', url: 'https://search.bilibili.com/all?keyword=test' }]),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          )
+        }
+        if (url.split('?')[0] === 'https://60s.oheng.com/v3/quark') {
+          return new Response(
+            JSON.stringify([{ title: '夸克 Worker 热点', url: 'https://123.quark.cn/detail?item_id=1' }]),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          )
+        }
+        if (url.split('?')[0] === 'https://60s.oheng.com/v3/it-news') {
+          return new Response(
+            JSON.stringify([
+              {
+                title: 'IT之家 Worker 快讯',
+                description: '科技摘要',
+                url: 'https://www.ithome.com/0/888/123.htm',
+                published: '2026-12-28 10:00:00',
+              },
+            ]),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          )
+        }
+        return new Response('Unexpected URL', { status: 500 })
+      })
+
+      const aiNews = await fetchAiNewsRaw()
+      expect(aiNews.provider).toBe('60s-worker')
+      expect(aiNews.news).toEqual([
+        {
+          title: 'Worker AI 快讯',
+          description: '来自自托管 60s v3',
+          url: 'https://example.com/ai-1',
+          source: 'AI-Bot',
+          date: '2026-12-28',
+        },
+      ])
+      expect(calledUrls.some((u) => u.includes('ai-bot.cn'))).toBe(false)
+
+      const [biliItems, quarkItems, itNewsItems] = await Promise.all([
+        getHotBoard('bili', true),
+        getHotBoard('quark', true),
+        getHotBoard('it-news', true),
+      ])
+      expect(biliItems[0]?.title).toBe('B站 Worker 热搜')
+      expect(quarkItems[0]?.title).toBe('夸克 Worker 热点')
+      expect(itNewsItems[0]?.title).toBe('IT之家 Worker 快讯')
+      expect(itNewsItems[0]?.hot).toBe('2026-12-28')
+    })
+
+    it('falls back from Worker /v3/ai-news -> AI-Bot -> Worker /v3/it-news -> IT之家 RSS', async () => {
+      const calledUrls: string[] = []
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        calledUrls.push(url)
+        if (url.startsWith('https://60s.oheng.com/v3/ai-news')) {
+          return new Response('Forbidden', { status: 403 })
+        }
         if (url.includes('ai-bot.cn')) {
           return new Response('Service Unavailable', { status: 503 })
         }
-        if (url.split('?')[0] === 'https://60s.oheng.com/v3/it-news') {
+        if (url.startsWith('https://60s.oheng.com/v3/it-news')) {
           return new Response(
             JSON.stringify([
               {
@@ -355,42 +438,24 @@ describe('aggregator', () => {
             { status: 200, headers: { 'content-type': 'application/json' } }
           )
         }
-        if (url.includes('s.search.bilibili.com')) {
-          return new Response(
-            JSON.stringify({ list: [{ hot_id: 'b1', keyword: 'B站直连热词' }] }),
-            { status: 200, headers: { 'content-type': 'application/json' } }
-          )
-        }
         return new Response('Unexpected URL', { status: 500 })
       })
 
       const aiNews = await fetchAiNewsRaw()
       expect(aiNews.provider).toBe('ithome')
       expect(aiNews.date).toBe('2026-12-27')
-      expect(aiNews.news).toEqual([
-        {
-          title: 'IT之家快讯',
-          description: 'Worker IT 资讯摘要',
-          url: 'https://www.ithome.com/0/888/123.htm',
-          source: '60s Worker IT资讯',
-          date: '2026-12-27',
-        },
-      ])
+      expect(aiNews.news[0]?.source).toBe('60s Worker IT资讯')
       expect(calledUrls.some((u) => u.includes('ithome.com/rss'))).toBe(false)
-
-      const biliItems = await getHotBoard('bili', true)
-      expect(biliItems).toHaveLength(1)
-      expect(calledUrls.some((u) => u.includes('/v3/bili'))).toBe(false)
     })
 
-    it('falls back to IT之家 RSS when both AI-Bot and Worker /v3/it-news fail', async () => {
+    it('falls back to IT之家 RSS when Worker ai-news, AI-Bot, and Worker it-news all fail', async () => {
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
         const url = typeof input === 'string' ? input : input.toString()
+        if (url.startsWith('https://60s.oheng.com/v3/')) {
+          return new Response('Forbidden', { status: 403 })
+        }
         if (url.includes('ai-bot.cn')) {
           return new Response('Service Unavailable', { status: 503 })
-        }
-        if (url.split('?')[0] === 'https://60s.oheng.com/v3/it-news') {
-          return new Response('Internal Server Error', { status: 500 })
         }
         if (url.includes('ithome.com/rss')) {
           return new Response(
@@ -408,6 +473,54 @@ describe('aggregator', () => {
       expect(aiNews.provider).toBe('ithome')
       expect(aiNews.news[0]?.source).toBe('IT之家')
       expect(aiNews.news[0]?.title).toBe('RSS 兜底新闻')
+
+      const itBoard = await getHotBoard('it-news', true)
+      expect(itBoard[0]?.title).toBe('RSS 兜底新闻')
+    })
+
+    it('supports Vercel-compatible HOT_LIST_API_BASE_URL and HOT_LIST_API_KEY env aliases', async () => {
+      process.env.HOT_LIST_API_BASE_URL = 'https://alias-worker.test/v3/'
+      process.env.HOT_LIST_API_KEY = 'alias-secret-key'
+      let capturedKey: string | null = null
+      let capturedUrl = ''
+
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        capturedUrl = typeof input === 'string' ? input : input.toString()
+        capturedKey = new Headers(init?.headers).get('x-60s-api-key')
+        return new Response(
+          JSON.stringify([{ title: 'Alias 词条', url: 'https://example.com/a', hot_value: 15000 }]),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      })
+
+      const items = await getHotBoard('weibo', true)
+      expect(capturedUrl).toBe('https://alias-worker.test/v3/weibo?limit=30')
+      expect(capturedKey).toBe('alias-secret-key')
+      expect(items[0]?.hot).toBe('1.5w')
+    })
+
+    it('does not starve single-feed maxItems when RSS cache was warmed with a smaller limit', async () => {
+      vi.spyOn(dns.promises, 'lookup').mockResolvedValue([
+        { address: '93.184.216.34', family: 4 },
+      ] as never)
+
+      const xmlItems = Array.from({ length: 25 }, (_, i) => {
+        const n = i + 1
+        return `<item><title>条目 ${n}</title><link>https://example.com/${n}</link><pubDate>Mon, 28 Dec 2026 02:00:00 GMT</pubDate></item>`
+      }).join('')
+      const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Test Feed</title>${xmlItems}</channel></rss>`
+
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(xml, { status: 200, headers: { 'content-type': 'application/xml' } })
+      )
+
+      const aggSlice = await getCachedRssFeed('https://example.com/feed.xml', { maxItems: 15 })
+      expect(aggSlice.items).toHaveLength(15)
+
+      const singleView = await getCachedRssFeed('https://example.com/feed.xml', { maxItems: 30 })
+      expect(singleView.cached).toBe(true)
+      expect(singleView.items).toHaveLength(25)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 
     it('sends optional X-60s-Api-Key header when SIXTY_S_WORKER_API_KEY is configured', async () => {

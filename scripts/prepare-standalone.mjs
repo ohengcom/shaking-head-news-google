@@ -39,10 +39,13 @@ const serverSource = fs.readFileSync(serverEntry, 'utf8')
 const looksEsm =
   /^\s*(?:import\s|export\s)/m.test(serverSource) && !/\brequire\s*\(/.test(serverSource)
 
+const rootPkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'))
+const appVersion = typeof rootPkg.version === 'string' && rootPkg.version.trim() ? rootPkg.version.trim() : '2026.12.28'
+
 const minimalPkg = {
   name: 'shaking-head-news-google-standalone',
   private: true,
-  version: '1.0.0',
+  version: appVersion,
   ...(looksEsm ? { type: 'module' } : {}),
   engines: {
     node: '>=24',
@@ -55,7 +58,7 @@ const minimalPkg = {
 if (!fs.existsSync(standalonePkgPath)) {
   fs.writeFileSync(standalonePkgPath, `${JSON.stringify(minimalPkg, null, 2)}\n`, 'utf8')
   console.log(
-    `[prepare:standalone] Generated .next/standalone/package.json (format: ${looksEsm ? 'ESM' : 'CJS'})`
+    `[prepare:standalone] Generated .next/standalone/package.json (v${appVersion}, format: ${looksEsm ? 'ESM' : 'CJS'})`
   )
 } else {
   const existing = JSON.parse(fs.readFileSync(standalonePkgPath, 'utf8'))
@@ -65,11 +68,12 @@ if (!fs.existsSync(standalonePkgPath)) {
   if (!looksEsm && existing.type === 'module') {
     delete existing.type
   }
+  existing.version = appVersion
   existing.engines = { ...(existing.engines || {}), node: '>=24' }
   existing.scripts = { ...(existing.scripts || {}), start: 'node server.js' }
   fs.writeFileSync(standalonePkgPath, `${JSON.stringify(existing, null, 2)}\n`, 'utf8')
   console.log(
-    `[prepare:standalone] Verified .next/standalone/package.json (format: ${looksEsm ? 'ESM' : 'CJS'})`
+    `[prepare:standalone] Verified .next/standalone/package.json (v${appVersion}, format: ${looksEsm ? 'ESM' : 'CJS'})`
   )
 }
 

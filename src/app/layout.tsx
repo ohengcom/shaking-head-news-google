@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 import '@fontsource/manrope/400.css'
 import '@fontsource/manrope/500.css'
@@ -16,6 +16,15 @@ import { AppShell } from '@/components/app-shell'
 
 // Ensure runtime Cloud Run env vars are evaluated per request (no build-time freeze).
 export const dynamic = 'force-dynamic'
+
+// Declare color-scheme early in <head> to prevent un-themed flash (Modern Web Guidance).
+export const viewport: Viewport = {
+  colorScheme: 'light dark',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f7fafc' },
+    { media: '(prefers-color-scheme: dark)', color: '#080d1a' },
+  ],
+}
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://shn-news.cloud.run'),

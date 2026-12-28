@@ -7,6 +7,7 @@ export const HOT_BOARD_KEYS = [
   'douyin',
   'quark',
   'history',
+  'it-news',
 ] as const
 
 export type HotBoardKey = (typeof HOT_BOARD_KEYS)[number]
@@ -27,6 +28,7 @@ export const HOT_BOARD_META: Record<HotBoardKey, HotBoardMeta> = {
   toutiao: { key: 'toutiao', labelZh: '今日头条', labelEn: 'Toutiao', accent: '#ef4444' },
   quark: { key: 'quark', labelZh: '夸克热榜', labelEn: 'Quark', accent: '#0ea5e9' },
   history: { key: 'history', labelZh: '历史上的今天', labelEn: 'On This Day', accent: '#8b5cf6' },
+  'it-news': { key: 'it-news', labelZh: 'IT之家', labelEn: 'IT Home', accent: '#dc2626' },
 }
 
 export interface Daily60sPayload {
@@ -63,7 +65,7 @@ export interface AiNewsItem {
 export interface AiNewsPayload {
   date: string
   news: AiNewsItem[]
-  provider?: 'ai-bot' | 'ithome'
+  provider?: '60s-worker' | 'ai-bot' | 'ithome'
 }
 
 export interface HomeSourceError {

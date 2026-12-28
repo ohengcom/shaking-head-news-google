@@ -42,6 +42,7 @@ import {
   commitCloudChanges,
   pullCloudSnapshot,
   shouldAdoptRemote,
+  shouldPushLocal,
   type PendingCloudChanges,
 } from '@/lib/cloud-sync'
 import { clamp, formatLocalDateKey, getRecentDateKeys } from '@/lib/utils'
@@ -293,6 +294,10 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       settingsRef.current = next
       saveLocalSettings(next)
       setSettings(next)
+      if (patch.rotationEnabled === false) {
+        setAngle(0)
+        setIsPaused(false)
+      }
       scheduleCloudWrite('settings')
     },
     [scheduleCloudWrite]
@@ -381,7 +386,8 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       const snapshot = await pullCloudSnapshot(services.db, user.uid, todayKey, recentKeys)
       const batchChanges: PendingCloudChanges = {}
 
-      // 1. Settings reconciliation (never overwrite Account B with Account A's local data)
+      // 1. Settings reconciliation (never overwrite Account B with Account A's local data;
+      // skip redundant cloud write when local and remote timestamps already match).
       if (
         snapshot.settings &&
         (switchedAccount ||
@@ -395,7 +401,9 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
         settingsRef.current = cleanDefaults
         saveLocalSettings(cleanDefaults)
         setSettings(cleanDefaults)
-      } else {
+      } else if (
+        shouldPushLocal(settingsRef.current.updatedAt, snapshot.settings?.updatedAt ?? null)
+      ) {
         const payload =
           settingsRef.current.updatedAt > 0
             ? settingsRef.current
@@ -423,7 +431,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
         rssRef.current = cleanRss
         saveLocalRssEnvelope(cleanRss)
         setRssEnvelope(cleanRss)
-      } else {
+      } else if (shouldPushLocal(rssRef.current.updatedAt, snapshot.rss?.updatedAt ?? null)) {
         const payload =
           rssRef.current.updatedAt > 0
             ? rssRef.current
@@ -564,6 +572,15 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
 
   const todayStats = useMemo(() => getOrCreateTodayStats(statsMap), [statsMap])
 
+  const exposedAngle = effectiveRotationActive
+    ? angle
+    : isReadingPage &&
+        settings.rotationEnabled &&
+        isPaused &&
+        (!prefersReducedMotion || settings.overrideReducedMotion)
+      ? angle
+      : 0
+
   const value = useMemo<AppSettingsContextValue>(
     () => ({
       hydrated: storageReady,
@@ -578,7 +595,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       setDailyGoal,
       reminderEnabled,
       setReminderEnabled,
-      angle: effectiveRotationActive ? angle : settings.rotationEnabled && !isPaused ? 0 : angle,
+      angle: exposedAngle,
       isPaused,
       prefersReducedMotion,
       effectiveRotationActive,
@@ -602,7 +619,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       setDailyGoal,
       reminderEnabled,
       setReminderEnabled,
-      angle,
+      exposedAngle,
       isPaused,
       prefersReducedMotion,
       effectiveRotationActive,

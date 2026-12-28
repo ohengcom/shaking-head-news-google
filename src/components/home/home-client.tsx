@@ -4,12 +4,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   AlertCircle,
+  AlertTriangle,
   Calendar,
+  CheckCircle2,
+  Clock,
   Cpu,
   ExternalLink,
   Flame,
   Layers,
   Newspaper,
+  Quote,
   RefreshCw,
   Rss,
   Sparkles,
@@ -37,11 +41,11 @@ const ALL_FEEDS_ID = '__all__'
 function FeedSkeleton() {
   return (
     <div className="space-y-3" aria-busy="true">
-      <Skeleton className="h-20 w-full rounded-xl" />
-      <Skeleton className="h-14 w-full rounded-xl" />
-      <Skeleton className="h-14 w-full rounded-xl" />
-      <Skeleton className="h-14 w-full rounded-xl" />
-      <Skeleton className="h-14 w-full rounded-xl" />
+      <Skeleton className="h-20 w-full rounded-2xl" />
+      <Skeleton className="h-16 w-full rounded-2xl" />
+      <Skeleton className="h-16 w-full rounded-2xl" />
+      <Skeleton className="h-16 w-full rounded-2xl" />
+      <Skeleton className="h-16 w-full rounded-2xl" />
     </div>
   )
 }
@@ -49,17 +53,33 @@ function FeedSkeleton() {
 function PartialErrorBanner({ message, onRetry }: { message: string; onRetry: () => void }) {
   const { t } = useI18n()
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
-      <div className="flex items-center gap-2">
-        <AlertCircle className="h-4 w-4 shrink-0" />
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3.5 text-sm text-amber-900 shadow-[var(--shadow-sm)] dark:text-amber-200"
+    >
+      <div className="flex items-center gap-2.5">
+        <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>{message}</span>
       </div>
       <Button variant="outline" size="sm" onClick={onRetry}>
-        <RefreshCw className="h-3.5 w-3.5" />
+        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
         {t('retry')}
       </Button>
     </div>
   )
+}
+
+function getRankBadgeClass(index: number): string {
+  if (index === 0) {
+    return 'bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-xs'
+  }
+  if (index === 1) {
+    return 'bg-gradient-to-br from-slate-400 to-slate-500 text-white shadow-xs dark:from-slate-300 dark:to-slate-500 dark:text-slate-950'
+  }
+  if (index === 2) {
+    return 'bg-gradient-to-br from-orange-400 to-amber-700 text-white shadow-xs'
+  }
+  return 'bg-[hsl(var(--surface-subtle))] text-[hsl(var(--muted-foreground))]'
 }
 
 export function HomeClient({
@@ -106,7 +126,6 @@ export function HomeClient({
       const data = (await res.json()) as HomeApiResponse
       setHomeData(data)
       if (forceRefresh) {
-        // Clear cached extra boards so refreshed home boards are never masked by stale entries.
         setExtraBoards({})
         setBoardErrors({})
       }
@@ -179,7 +198,11 @@ export function HomeClient({
       : [])
 
   const runRssRequest = useCallback(
-    async (payload: { url: string; refresh?: boolean } | { sources: Array<{ name: string; url: string }>; refresh?: boolean }) => {
+    async (
+      payload:
+        | { url: string; refresh?: boolean }
+        | { sources: Array<{ name: string; url: string }>; refresh?: boolean }
+    ) => {
       rssAbortRef.current?.abort()
       const controller = new AbortController()
       rssAbortRef.current = controller
@@ -254,74 +277,103 @@ export function HomeClient({
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 shadow-sm">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">
-              <Calendar className="h-3 w-3" />
-              <span>{todayDisplay}</span>
-              {homeData?.daily60s?.dayOfWeek && <span>· {homeData.daily60s.dayOfWeek}</span>}
-              {homeData?.daily60s?.lunarDate && <span>· {homeData.daily60s.lunarDate}</span>}
-            </Badge>
-            {!loading && (
-              <Badge variant={hasPartialErrors || homeError ? 'warning' : 'default'}>
-                {hasPartialErrors || homeError ? t('sourcePartial') : t('sourceOk')}
+      {/* Editorial Soft-UI Hero Masthead */}
+      <section className="relative overflow-hidden rounded-3xl border border-[hsl(var(--border)/0.9)] bg-[hsl(var(--card))] p-5 shadow-[var(--shadow-md)] sm:p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-20 -right-20 h-56 w-56 rounded-full bg-[radial-gradient(circle,hsl(var(--primary)/0.14),transparent_70%)]"
+        />
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="gap-1.5 px-3 py-1 font-medium tabular-nums">
+                <Calendar className="h-3.5 w-3.5 text-[hsl(var(--primary))]" aria-hidden="true" />
+                <span>{todayDisplay}</span>
+                {homeData?.daily60s?.dayOfWeek && <span>· {homeData.daily60s.dayOfWeek}</span>}
+                {homeData?.daily60s?.lunarDate && <span>· {homeData.daily60s.lunarDate}</span>}
               </Badge>
-            )}
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            {t('brandName')}
-            <span className="ml-2 text-base font-normal text-[hsl(var(--muted-foreground))]">
-              {t('brandSub')}
-            </span>
-          </h1>
-          <p className="text-sm text-[hsl(var(--muted-foreground))]">{t('nonMedicalNotice')}</p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {homeData?.generatedAt && (
-            <span className="hidden text-xs text-[hsl(var(--muted-foreground))] sm:inline">
-              {t('updatedAt')}{' '}
-              {new Date(homeData.generatedAt).toLocaleTimeString(
-                language === 'zh' ? 'zh-CN' : 'en-US',
-                { hour: '2-digit', minute: '2-digit' }
+              {!loading && (
+                <Badge
+                  variant={hasPartialErrors || homeError ? 'warning' : 'default'}
+                  className="px-2.5 py-1"
+                >
+                  {hasPartialErrors || homeError ? (
+                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{hasPartialErrors || homeError ? t('sourcePartial') : t('sourceOk')}</span>
+                </Badge>
               )}
-            </span>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void loadHome(true)}
-            disabled={refreshing}
-          >
-            <RefreshCw className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
-            {refreshing ? t('refreshing') : t('refresh')}
-          </Button>
+            </div>
+
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('brandName')}</h1>
+              <span className="text-sm font-medium text-[hsl(var(--muted-foreground))] sm:text-base">
+                {t('brandSub')}
+              </span>
+            </div>
+
+            <p className="max-w-2xl text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
+              {t('nonMedicalNotice')}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 self-end sm:self-center">
+            {homeData?.generatedAt && (
+              <span className="hidden items-center gap-1.5 rounded-full bg-[hsl(var(--surface-subtle))] px-3 py-1.5 text-xs font-medium tabular-nums text-[hsl(var(--muted-foreground))] sm:inline-flex">
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {t('updatedAt')}{' '}
+                  {new Date(homeData.generatedAt).toLocaleTimeString(
+                    language === 'zh' ? 'zh-CN' : 'en-US',
+                    { hour: '2-digit', minute: '2-digit' }
+                  )}
+                </span>
+              </span>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void loadHome(true)}
+              disabled={refreshing}
+              className="rounded-xl"
+            >
+              <RefreshCw
+                className={cn('h-3.5 w-3.5', refreshing && 'motion-safe:animate-spin')}
+                aria-hidden="true"
+              />
+              {refreshing ? t('refreshing') : t('refresh')}
+            </Button>
+          </div>
         </div>
       </section>
 
       {homeError && <PartialErrorBanner message={homeError} onRetry={() => void loadHome(true)} />}
 
       <Tabs defaultValue="daily" className="w-full">
-        <TabsList className="w-full justify-start overflow-x-auto">
-          <TabsTrigger value="daily">
-            <Newspaper className="h-4 w-4" />
-            {t('tabDaily60s')}
-          </TabsTrigger>
-          <TabsTrigger value="hot">
-            <Flame className="h-4 w-4" />
-            {t('tabHot')}
-          </TabsTrigger>
-          <TabsTrigger value="ai">
-            <Cpu className="h-4 w-4" />
-            {t('tabAi')}
-          </TabsTrigger>
-          <TabsTrigger value="rss">
-            <Rss className="h-4 w-4" />
-            {t('tabRss')}
-          </TabsTrigger>
-        </TabsList>
+        <div className="shn-scroll-fade-x pb-1">
+          <TabsList className="w-max min-w-full justify-start sm:w-auto sm:min-w-0">
+            <TabsTrigger value="daily">
+              <Newspaper className="h-4 w-4" aria-hidden="true" />
+              {t('tabDaily60s')}
+            </TabsTrigger>
+            <TabsTrigger value="hot">
+              <Flame className="h-4 w-4" aria-hidden="true" />
+              {t('tabHot')}
+            </TabsTrigger>
+            <TabsTrigger value="ai">
+              <Cpu className="h-4 w-4" aria-hidden="true" />
+              {t('tabAi')}
+            </TabsTrigger>
+            <TabsTrigger value="rss">
+              <Rss className="h-4 w-4" aria-hidden="true" />
+              {t('tabRss')}
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
+        {/* Daily 60s Brief */}
         <TabsContent value="daily">
           {loading ? (
             <FeedSkeleton />
@@ -331,39 +383,54 @@ export function HomeClient({
               onRetry={() => void loadHome(true)}
             />
           ) : (
-            <Card>
-              <CardHeader>
+            <Card className="shadow-[var(--shadow-md)]">
+              <CardHeader className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <CardTitle className="flex items-center gap-2">
-                    <Sparkles className="h-5 w-5 text-[hsl(var(--primary))]" />
+                  <CardTitle className="flex items-center gap-2.5 text-xl">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))]">
+                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    </span>
                     {t('daily60sTitle')}
                   </CardTitle>
-                  <Badge variant="secondary">
+                  <Badge variant="secondary" className="px-3 py-1 tabular-nums">
                     {homeData.daily60s.date}
                     {homeData.daily60s.dayOfWeek ? ` · ${homeData.daily60s.dayOfWeek}` : ''}
                     {homeData.daily60s.lunarDate ? ` · ${homeData.daily60s.lunarDate}` : ''}
                   </Badge>
                 </div>
+
                 {homeData.daily60s.tip && (
-                  <CardDescription className="rounded-lg bg-[hsl(var(--primary)/0.07)] px-3 py-2 text-[hsl(var(--foreground))]">
-                    <span className="mr-2 font-semibold text-[hsl(var(--primary))]">
-                      {t('daily60sTip')}
-                    </span>
-                    {homeData.daily60s.tip}
-                  </CardDescription>
+                  <div className="flex items-start gap-2.5 rounded-2xl border-l-4 border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.07)] px-4 py-3 text-sm leading-relaxed text-[hsl(var(--foreground))]">
+                    <Quote
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--primary))]"
+                      aria-hidden="true"
+                    />
+                    <p>
+                      <span className="mr-2 font-semibold text-[hsl(var(--primary))]">
+                        {t('daily60sTip')}
+                      </span>
+                      {homeData.daily60s.tip}
+                    </p>
+                  </div>
                 )}
               </CardHeader>
+
               <CardContent>
                 <ol className="shn-density-list">
                   {homeData.daily60s.news.map((line, index) => (
                     <li
                       key={`${index}-${line.slice(0, 16)}`}
-                      className="shn-card-pad flex items-start gap-3 rounded-xl border border-[hsl(var(--border)/0.7)] bg-[hsl(var(--background)/0.6)] leading-relaxed transition-colors hover:border-[hsl(var(--primary)/0.4)]"
+                      className={cn(
+                        'shn-card-pad shn-card-lift flex items-start gap-3.5 rounded-2xl border border-[hsl(var(--border)/0.75)] bg-[hsl(var(--background)/0.55)] leading-[1.75] hover:border-[hsl(var(--primary)/0.45)] hover:bg-[hsl(var(--card))] hover:shadow-[var(--shadow-md)]',
+                        index >= 8 && 'shn-deferred-item'
+                      )}
                     >
-                      <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--primary)/0.12)] font-mono text-xs font-semibold text-[hsl(var(--primary))]">
+                      <span className="mt-0.5 inline-flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-lg bg-[hsl(var(--primary)/0.12)] font-mono text-xs font-bold tabular-nums text-[hsl(var(--primary))]">
                         {index + 1}
                       </span>
-                      <span className="text-[0.95rem]">{line}</span>
+                      <span className="text-[0.96rem] text-[hsl(var(--foreground)/0.95)]">
+                        {line}
+                      </span>
                     </li>
                   ))}
                 </ol>
@@ -372,38 +439,52 @@ export function HomeClient({
           )}
         </TabsContent>
 
+        {/* Trending Hot Boards (9 platforms aligned with Vercel & Cloudflare editions) */}
         <TabsContent value="hot" className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {HOT_BOARD_KEYS.map((key) => {
-              const meta = HOT_BOARD_META[key]
-              const active = activeBoard === key
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => handleBoardChange(key)}
-                  className={cn(
-                    'cursor-pointer rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
-                    active
-                      ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
-                      : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-                  )}
-                >
-                  {language === 'zh' ? meta.labelZh : meta.labelEn}
-                </button>
-              )
-            })}
+          <div className="flex items-center gap-2">
+            <div className="shn-scroll-fade-x flex flex-1 items-center gap-2 py-1">
+              {HOT_BOARD_KEYS.map((key) => {
+                const meta = HOT_BOARD_META[key]
+                const active = activeBoard === key
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => handleBoardChange(key)}
+                    aria-pressed={active}
+                    className={cn(
+                      'inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-[color,background-color,border-color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:outline-none',
+                      active
+                        ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] shadow-[var(--shadow-md)]'
+                        : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--muted-foreground))] shadow-[var(--shadow-sm)] hover:border-[hsl(var(--primary)/0.45)] hover:text-[hsl(var(--foreground))]'
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: active ? 'currentColor' : meta.accent }}
+                    />
+                    <span>{language === 'zh' ? meta.labelZh : meta.labelEn}</span>
+                  </button>
+                )
+              })}
+            </div>
+
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
-              className="ml-auto"
+              className="shrink-0 rounded-xl"
               onClick={() => void loadBoard(activeBoard, true)}
               disabled={Boolean(boardLoading[activeBoard])}
             >
               <RefreshCw
-                className={cn('h-3.5 w-3.5', boardLoading[activeBoard] && 'animate-spin')}
+                className={cn(
+                  'h-3.5 w-3.5',
+                  boardLoading[activeBoard] && 'motion-safe:animate-spin'
+                )}
+                aria-hidden="true"
               />
-              {t('refresh')}
+              <span className="hidden sm:inline">{t('refresh')}</span>
             </Button>
           </div>
 
@@ -415,22 +496,23 @@ export function HomeClient({
               onRetry={() => void loadBoard(activeBoard, true)}
             />
           ) : (
-            <Card>
-              <CardContent className="pt-5">
+            <Card className="shadow-[var(--shadow-md)]">
+              <CardContent className="pt-5 sm:pt-6">
                 <ol className="shn-density-list">
                   {currentBoardItems.map((item, idx) => {
                     const href = sanitizeExternalUrl(item.url)
                     return (
                       <li
                         key={`${activeBoard}-${item.id || idx}-${item.title}`}
-                        className="shn-card-pad flex items-start gap-3 rounded-xl border border-[hsl(var(--border)/0.7)] bg-[hsl(var(--background)/0.6)] transition-colors hover:border-[hsl(var(--primary)/0.45)]"
+                        className={cn(
+                          'shn-card-pad shn-card-lift group flex items-start gap-3.5 rounded-2xl border border-[hsl(var(--border)/0.75)] bg-[hsl(var(--background)/0.55)] hover:border-[hsl(var(--primary)/0.45)] hover:bg-[hsl(var(--card))] hover:shadow-[var(--shadow-md)]',
+                          idx >= 8 && 'shn-deferred-item'
+                        )}
                       >
                         <span
                           className={cn(
-                            'mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-xs font-bold',
-                            idx < 3
-                              ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
-                              : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'
+                            'mt-0.5 inline-flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold tabular-nums',
+                            getRankBadgeClass(idx)
                           )}
                         >
                           {idx + 1}
@@ -441,22 +523,28 @@ export function HomeClient({
                               href={href}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-start gap-1.5 font-medium hover:text-[hsl(var(--primary))] hover:underline"
+                              className="inline-flex items-start gap-1.5 font-medium leading-relaxed text-[hsl(var(--foreground))] transition-colors group-hover:text-[hsl(var(--primary))] hover:underline"
                             >
                               <span>{item.title}</span>
-                              <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 opacity-60" />
+                              <ExternalLink
+                                className="mt-1 h-3.5 w-3.5 shrink-0 opacity-40 transition-opacity group-hover:opacity-100"
+                                aria-hidden="true"
+                              />
                             </a>
                           ) : (
-                            <span className="font-medium">{item.title}</span>
+                            <span className="font-medium leading-relaxed">{item.title}</span>
                           )}
                           {item.description && (
-                            <p className="line-clamp-2 text-sm text-[hsl(var(--muted-foreground))]">
+                            <p className="line-clamp-2 text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
                               {item.description}
                             </p>
                           )}
                         </div>
                         {item.hot && (
-                          <Badge variant="secondary" className="shrink-0 font-mono">
+                          <Badge
+                            variant="secondary"
+                            className="shrink-0 font-mono text-[11px] tabular-nums"
+                          >
                             {item.hot}
                           </Badge>
                         )}
@@ -469,46 +557,57 @@ export function HomeClient({
           )}
         </TabsContent>
 
+        {/* AI / IT News */}
         <TabsContent value="ai">
           {loading ? (
             <FeedSkeleton />
           ) : !homeData?.aiNews || homeData.aiNews.news.length === 0 ? (
             <PartialErrorBanner message={t('aiEmpty')} onRetry={() => void loadHome(true)} />
           ) : (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[hsl(var(--muted-foreground))]">
-                <span>
-                  {homeData.aiNews.provider === 'ithome'
-                    ? t('aiProviderFallback')
-                    : t('aiProviderPrimary')}
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[hsl(var(--border)/0.8)] bg-[hsl(var(--card)/0.75)] px-4 py-2.5 text-xs text-[hsl(var(--muted-foreground))] shadow-[var(--shadow-sm)]">
+                <span className="inline-flex items-center gap-2 font-medium text-[hsl(var(--foreground)/0.85)]">
+                  <Cpu className="h-3.5 w-3.5 text-[hsl(var(--primary))]" aria-hidden="true" />
+                  {homeData.aiNews.provider === '60s-worker'
+                    ? t('aiProviderWorker')
+                    : homeData.aiNews.provider === 'ithome'
+                      ? t('aiProviderFallback')
+                      : t('aiProviderPrimary')}
                 </span>
-                <span>{homeData.aiNews.date}</span>
+                <span className="font-mono tabular-nums">{homeData.aiNews.date}</span>
               </div>
-              <div className="grid gap-3 md:grid-cols-2">
+
+              <div className="grid gap-4 md:grid-cols-2">
                 {homeData.aiNews.news.map((item, idx) => {
                   const href = sanitizeExternalUrl(item.url)
                   return (
                     <Card
                       key={`${idx}-${item.title}`}
-                      className="transition-colors hover:border-[hsl(var(--primary)/0.45)]"
+                      className={cn(
+                        'shn-card-lift group flex flex-col justify-between hover:border-[hsl(var(--primary)/0.45)] hover:shadow-[var(--shadow-hover)]',
+                        idx >= 6 && 'shn-deferred-item'
+                      )}
                     >
-                      <CardHeader className="pb-2">
+                      <CardHeader className="pb-2.5">
                         <div className="flex items-center justify-between gap-2">
-                          <Badge variant="secondary">{item.source}</Badge>
-                          <span className="text-xs text-[hsl(var(--muted-foreground))]">
+                          <Badge variant="default">{item.source}</Badge>
+                          <span className="font-mono text-xs tabular-nums text-[hsl(var(--muted-foreground))]">
                             {item.date}
                           </span>
                         </div>
-                        <CardTitle className="mt-1 text-base">
+                        <CardTitle className="mt-2 text-base leading-snug">
                           {href ? (
                             <a
                               href={href}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-start gap-1 hover:text-[hsl(var(--primary))] hover:underline"
+                              className="inline-flex items-start gap-1.5 transition-colors group-hover:text-[hsl(var(--primary))] hover:underline"
                             >
                               <span>{item.title}</span>
-                              <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 opacity-60" />
+                              <ExternalLink
+                                className="mt-1 h-3.5 w-3.5 shrink-0 opacity-40 transition-opacity group-hover:opacity-100"
+                                aria-hidden="true"
+                              />
                             </a>
                           ) : (
                             item.title
@@ -530,13 +629,25 @@ export function HomeClient({
           )}
         </TabsContent>
 
+        {/* Personal RSS Feeds */}
         <TabsContent value="rss" className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
-            <Card>
+          <div className="grid gap-5 lg:grid-cols-[270px_1fr] lg:items-start">
+            <Card className="shadow-[var(--shadow-md)] lg:sticky lg:top-24">
               <CardHeader className="pb-3">
-                <CardTitle className="text-base">{t('tabRss')}</CardTitle>
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Rss className="h-4 w-4 text-[hsl(var(--primary))]" aria-hidden="true" />
+                    {t('tabRss')}
+                  </CardTitle>
+                  <Badge variant="secondary" className="tabular-nums">
+                    {enabledSources.length}
+                  </Badge>
+                </div>
                 <CardDescription>
-                  <Link href="/settings" className="text-[hsl(var(--primary))] hover:underline">
+                  <Link
+                    href="/settings"
+                    className="font-medium text-[hsl(var(--primary))] hover:underline"
+                  >
                     {t('rssAddHint')}
                   </Link>
                 </CardDescription>
@@ -550,7 +661,7 @@ export function HomeClient({
                     {rssSources.slice(0, 3).map((source) => (
                       <div
                         key={source.id}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-[hsl(var(--border))] p-2.5 text-sm"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[hsl(var(--border))] p-2.5 text-sm"
                       >
                         <span className="truncate font-medium">{source.name}</span>
                         <Button
@@ -570,21 +681,25 @@ export function HomeClient({
                         type="button"
                         onClick={() => handleSelectAllRss(false)}
                         className={cn(
-                          'flex w-full cursor-pointer flex-col items-start rounded-lg border px-3 py-2 text-left transition-colors',
+                          'flex w-full cursor-pointer flex-col items-start rounded-xl border px-3.5 py-2.5 text-left transition-[color,background-color,border-color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:outline-none',
                           selectedRssId === ALL_FEEDS_ID
-                            ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.09)]'
-                            : 'border-[hsl(var(--border))] hover:bg-[hsl(var(--accent))]'
+                            ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.1)] shadow-[var(--shadow-sm)]'
+                            : 'border-[hsl(var(--border))] bg-[hsl(var(--background)/0.5)] hover:border-[hsl(var(--primary)/0.4)] hover:bg-[hsl(var(--accent)/0.6)]'
                         )}
                       >
-                        <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
-                          <Layers className="h-3.5 w-3.5 text-[hsl(var(--primary))]" />
+                        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[hsl(var(--foreground))]">
+                          <Layers
+                            className="h-3.5 w-3.5 text-[hsl(var(--primary))]"
+                            aria-hidden="true"
+                          />
                           {t('rssAllFeeds')}
                         </span>
-                        <span className="w-full truncate text-[11px] text-[hsl(var(--muted-foreground))]">
+                        <span className="mt-0.5 w-full truncate text-[11px] text-[hsl(var(--muted-foreground))]">
                           {t('rssAllFeedsDesc')}
                         </span>
                       </button>
                     )}
+
                     {enabledSources.map((source) => {
                       const active = selectedRssId === source.id
                       return (
@@ -593,14 +708,16 @@ export function HomeClient({
                           type="button"
                           onClick={() => handleSelectRss(source.id, source.url)}
                           className={cn(
-                            'flex w-full cursor-pointer flex-col items-start rounded-lg border px-3 py-2 text-left transition-colors',
+                            'flex w-full cursor-pointer flex-col items-start rounded-xl border px-3.5 py-2.5 text-left transition-[color,background-color,border-color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:outline-none',
                             active
-                              ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.09)]'
-                              : 'border-[hsl(var(--border))] hover:bg-[hsl(var(--accent))]'
+                              ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.1)] shadow-[var(--shadow-sm)]'
+                              : 'border-[hsl(var(--border))] bg-[hsl(var(--background)/0.5)] hover:border-[hsl(var(--primary)/0.4)] hover:bg-[hsl(var(--accent)/0.6)]'
                           )}
                         >
-                          <span className="text-sm font-medium">{source.name}</span>
-                          <span className="w-full truncate text-[11px] text-[hsl(var(--muted-foreground))]">
+                          <span className="text-sm font-medium text-[hsl(var(--foreground))]">
+                            {source.name}
+                          </span>
+                          <span className="mt-0.5 w-full truncate text-[11px] text-[hsl(var(--muted-foreground))]">
                             {source.url}
                           </span>
                         </button>
@@ -627,13 +744,18 @@ export function HomeClient({
                   }}
                 />
               ) : !rssFeed ? (
-                <Card>
-                  <CardContent className="py-12 text-center text-sm text-[hsl(var(--muted-foreground))]">
-                    {t('rssSelectPrompt')}
+                <Card className="shadow-[var(--shadow-sm)]">
+                  <CardContent className="flex flex-col items-center justify-center gap-3 py-14 text-center">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[hsl(var(--primary)/0.1)] text-[hsl(var(--primary))]">
+                      <Rss className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <p className="max-w-sm text-sm text-[hsl(var(--muted-foreground))]">
+                      {t('rssSelectPrompt')}
+                    </p>
                   </CardContent>
                 </Card>
               ) : (
-                <Card>
+                <Card className="shadow-[var(--shadow-md)]">
                   <CardHeader className="pb-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <CardTitle className="text-base">
@@ -645,7 +767,7 @@ export function HomeClient({
                             {t('rssCachedTag')}
                           </Badge>
                         )}
-                        <Badge variant="secondary">
+                        <Badge variant="secondary" className="tabular-nums">
                           {rssFeed.items.length} {t('rssItemsUnit')}
                         </Badge>
                         <Button
@@ -660,7 +782,7 @@ export function HomeClient({
                             if (current) void runRssRequest({ url: current.url, refresh: true })
                           }}
                         >
-                          <RefreshCw className="h-3.5 w-3.5" />
+                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                           {t('refresh')}
                         </Button>
                       </div>
@@ -673,12 +795,15 @@ export function HomeClient({
                         return (
                           <li
                             key={`${idx}-${item.link}`}
-                            className="shn-card-pad rounded-xl border border-[hsl(var(--border)/0.7)] bg-[hsl(var(--background)/0.6)]"
+                            className={cn(
+                              'shn-card-pad shn-card-lift group rounded-2xl border border-[hsl(var(--border)/0.75)] bg-[hsl(var(--background)/0.55)] hover:border-[hsl(var(--primary)/0.45)] hover:bg-[hsl(var(--card))] hover:shadow-[var(--shadow-md)]',
+                              idx >= 8 && 'shn-deferred-item'
+                            )}
                           >
                             <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0 space-y-1">
+                              <div className="min-w-0 space-y-1.5">
                                 {item.sourceName && (
-                                  <Badge variant="secondary" className="text-[11px]">
+                                  <Badge variant="default" className="text-[11px]">
                                     {item.sourceName}
                                   </Badge>
                                 )}
@@ -688,24 +813,29 @@ export function HomeClient({
                                       href={href}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="inline-flex items-start gap-1.5 font-medium hover:text-[hsl(var(--primary))] hover:underline"
+                                      className="inline-flex items-start gap-1.5 font-medium leading-relaxed transition-colors group-hover:text-[hsl(var(--primary))] hover:underline"
                                     >
                                       <span>{item.title}</span>
-                                      <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 opacity-60" />
+                                      <ExternalLink
+                                        className="mt-1 h-3.5 w-3.5 shrink-0 opacity-40 transition-opacity group-hover:opacity-100"
+                                        aria-hidden="true"
+                                      />
                                     </a>
                                   ) : (
-                                    <span className="font-medium">{item.title}</span>
+                                    <span className="font-medium leading-relaxed">
+                                      {item.title}
+                                    </span>
                                   )}
                                 </div>
                               </div>
                               {item.pubDate && (
-                                <span className="shrink-0 text-xs text-[hsl(var(--muted-foreground))]">
+                                <span className="shrink-0 font-mono text-xs tabular-nums text-[hsl(var(--muted-foreground))]">
                                   {item.pubDate}
                                 </span>
                               )}
                             </div>
                             {item.description && (
-                              <p className="mt-1.5 text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
+                              <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
                                 {item.description}
                               </p>
                             )}

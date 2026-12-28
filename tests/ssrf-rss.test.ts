@@ -59,6 +59,25 @@ describe('SSRF protection', () => {
     expect(parsed.hostname).toBe('example.com')
   })
 
+  it('always blocks literal 198.18.x.x URLs and blocks 198.18.x.x DNS on Cloud Run/CI', async () => {
+    expect(isBlockedIp('198.18.0.1')).toBe(true)
+    await expect(validateSafeHttpsUrl('https://198.18.0.1/feed.xml')).rejects.toThrow(SsrfError)
+
+    const prevKService = process.env.K_SERVICE
+    try {
+      process.env.K_SERVICE = 'shn-google'
+      vi.spyOn(dns.promises, 'lookup').mockResolvedValue([
+        { address: '198.18.60.239', family: 4 },
+      ] as never)
+      await expect(validateSafeHttpsUrl('https://feeds.bbci.co.uk/news/rss.xml')).rejects.toThrow(
+        SsrfError
+      )
+    } finally {
+      if (prevKService === undefined) delete process.env.K_SERVICE
+      else process.env.K_SERVICE = prevKService
+    }
+  })
+
   it('blocks redirect hops targeting private/metadata IPs', async () => {
     vi.spyOn(dns.promises, 'lookup').mockImplementation((async (hostname: string) => {
       if (hostname === 'public.example.com') {

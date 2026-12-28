@@ -39,7 +39,7 @@ function parseIpv4Octets(ip: string): [number, number, number, number] | null {
   return [octets[0], octets[1], octets[2], octets[3]]
 }
 
-export function isBlockedIpv4(ip: string): boolean {
+export function isBlockedIpv4(ip: string, options?: { allowFakeIpDns?: boolean }): boolean {
   const octets = parseIpv4Octets(ip)
   if (!octets) return true
   const [a, b, c] = octets
@@ -53,7 +53,7 @@ export function isBlockedIpv4(ip: string): boolean {
   if (a === 192 && b === 0 && c === 0) return true // 192.0.0.0/24
   if (a === 192 && b === 0 && c === 2) return true // 192.0.2.0/24 (TEST-NET-1)
   if (a === 192 && b === 168) return true // 192.168.0.0/16
-  if (a === 198 && (b === 18 || b === 19)) return true // 198.18.0.0/15
+  if (!options?.allowFakeIpDns && a === 198 && (b === 18 || b === 19)) return true // 198.18.0.0/15
   if (a === 198 && b === 51 && c === 100) return true // 198.51.100.0/24 (TEST-NET-2)
   if (a === 203 && b === 0 && c === 113) return true // 203.0.113.0/24 (TEST-NET-3)
   if (a >= 224) return true // 224.0.0.0/4 multicast & 240.0.0.0/4 reserved
@@ -155,10 +155,10 @@ export function isBlockedIpv6(ip: string): boolean {
   return false
 }
 
-export function isBlockedIp(rawIp: string): boolean {
+export function isBlockedIp(rawIp: string, options?: { allowFakeIpDns?: boolean }): boolean {
   const cleaned = rawIp.trim().replace(/^\[|\]$/g, '')
   const family = net.isIP(cleaned)
-  if (family === 4) return isBlockedIpv4(cleaned)
+  if (family === 4) return isBlockedIpv4(cleaned, options)
   if (family === 6) return isBlockedIpv6(cleaned)
   return true
 }
@@ -214,8 +214,13 @@ export async function validateSafeHttpsUrl(rawUrl: string): Promise<URL> {
     throw new SsrfError('订阅域名未返回有效 IP', 400)
   }
 
+  // Local developer machines using TUN Fake-IP proxies resolve public domains
+  // into 198.18.0.0/15; enforce strict blocking on Cloud Run (`K_SERVICE`) and
+  // CI (`CI`) and always block literal 198.18.x.x URLs above.
+  const allowFakeIpDns = !process.env.K_SERVICE && !process.env.CI
+
   for (const record of addresses) {
-    if (isBlockedIp(record.address)) {
+    if (isBlockedIp(record.address, { allowFakeIpDns })) {
       throw new SsrfError('目标域名解析到受限的私网或保留地址', 403)
     }
   }

@@ -1,6 +1,6 @@
 # Shaking Head News（Google Cloud 版）— Google 官方推荐最佳实践与架构基线
 
-> 文档版本：2026-12-27（全部依据当日实时核对的 Google 官方文档、npm Registry 实际发布版本与 peerDependencies 编写）
+> 文档版本：2026-12-28（全部依据实时核对的 Google 官方文档、Modern Web Guidance 规范、npm Registry 实际发布版本与 peerDependencies 编写）
 > 适用范围：Shaking Head News 部署在 Google Cloud 的独立版本（第三版，独立于 Vercel 版与 Cloudflare 版）
 > 用户核心约束：**所有组件、依赖和存储均放在 Google 环境与服务上，使用谷歌官方支持的最新依赖与最新 UI；不混用、不借用 Cloudflare 的任何组件、版本、账号资产或绑定。**
 
@@ -92,8 +92,8 @@ Google 运行 Next.js 有两条官方路径：**Firebase App Hosting** 和 **Clo
 - **核心特色 UI（旋转打断久坐阅读）与无障碍铁律**：
   - 保留浮动快捷控制条（一键暂停/继续、角度归零、空格键 `Space` 快捷键，注意输入框聚焦时不劫持空格键）；
   - **强制尊重系统 `prefers-reduced-motion: reduce`**：检测到系统开启“减少动态效果”时，默认自动禁用页面旋转并显示提示（用户可手动覆盖但需明确告知）；原项目定位是“轻柔体态提醒”而非医疗工具，文案保留“非医疗/治疗工具”声明；
-  - 旋转角度限制在温和区间（如默认 ≤ 2°–3°，绝对上限 5°），CSS `transition` 平滑过渡、不触发重排（仅 transform）；
-  - 完整键盘可达性、焦点环（focus-visible）、ARIA 标签。
+  - 旋转角度限制在温和区间（如默认 ≤ 2°–3°，绝对上限 5°），采用**纯 CSS 合成层 `transform` 过渡**（不触发重排、零前端动画库运行时开销）；关闭旋转开关时立即归零角度；
+  - 完整键盘可达性、焦点环（focus-visible）、ARIA 标签、`#main-content` 跳转链接、原生模态 `<dialog>` 移动端导航抽屉（`showModal()` + 滚动穿透隔离）以及 `<meta name="color-scheme" content="light dark">` 防闪白。
 
 ---
 
@@ -150,7 +150,7 @@ Google 运行 Next.js 有两条官方路径：**Firebase App Hosting** 和 **Clo
   - 即使将来绑卡升级到 Blaze，**共享配额也不会自动取消**，需去 Firebase 控制台手动点 `Upgrade database`；
   - **代码层省配额最佳实践**：
     1. **不要用常驻 `onSnapshot` 实时监听器**（一次设置变更广播给 N 个连接会消耗实时更新额度并保活连接），改用按需 `getDoc`/`getDocs` 读取 + 手动“立即同步”按钮 + 页面加载时拉取；
-    2. 本地修改采用 **2 秒防抖合并写入（debounce write）**，一次批量写 `writeBatch` 合并多字段，避免高频连续写；
+    2. 本地修改采用 **2 秒防抖合并写入（debounce write）**，一次批量写 `writeBatch` 合并多字段，且在 `syncNow()` 中通过 `shouldPushLocal()` 跳过 `localUpdatedAt === remoteUpdatedAt` 的重复写入，避免刷新页面消耗写入配额；
     3. 未登录访客默认只用 `localStorage`（**0 次 Firestore 读写**），登录后才云同步。
 
 ---
@@ -195,7 +195,7 @@ Google 运行 Next.js 有两条官方路径：**Firebase App Hosting** 和 **Clo
   4. 超时 `AbortSignal.timeout(8000)`、响应体最大 **1 MiB**（边读流边计数，超限立即中断取消流）、响应 `Content-Type` 校验；
   5. 单元测试覆盖 `127.0.0.1`、`localhost`、`192.168.x.x`、`10.x.x.x`、`169.254.169.254`（云元数据 IP）、`[::1]`、`[::ffff:127.0.0.1]` 均被拒绝。
 
-- **更新注记（2026-12-27）**：用户本人明确授权 Google 版在服务端调用其自托管的 `60s` Worker（`https://60s.oheng.com/v3`，OpenAPI v3 裸 JSON）作为优先上游；仅在 Next.js 服务端模块 `src/lib/server/aggregator.ts` 中通过服务端专用环境变量 `SIXTY_S_WORKER_ENABLED`（默认开启）与 `SIXTY_S_WORKER_BASE_URL` 发起出站请求（不暴露给浏览器 `NEXT_PUBLIC_*`）。可用频道（`60s`、`weibo`、`zhihu`、`baidu/hot`、`toutiao`、`douyin`）主供并自动静默回退公开源，`it-news` 作为 AI-Bot 失败后的 IT之家 RSS 前置兜底，`bili` / `quark` 因实测 Worker 502 继续维持直连主供。此为纯出站数据请求，应用前端、认证与存储仍在 Google Cloud Run / Firebase Auth / Firestore，无 Cloudflare 账号、SDK 或组件绑定耦合。
+- **更新注记（2026-12-28）**：用户本人明确授权 Google 版在服务端调用其自托管的完整版 `vikiboss/60s` Worker（`https://60s.oheng.com/v3`，OpenAPI v3 裸 JSON，与 Vercel 版、Cloudflare 版保持一致）作为全频道优先上游；仅在 Next.js 服务端模块 `src/lib/server/aggregator.ts` 中通过服务端专用环境变量 `SIXTY_S_WORKER_ENABLED`（默认开启）、`SIXTY_S_WORKER_BASE_URL`（兼容 `HOT_LIST_API_BASE_URL`）与 `SIXTY_S_WORKER_API_KEY`（兼容 `HOT_LIST_API_KEY`，以 `X-60s-Api-Key` 发送）发起出站请求（不暴露给浏览器 `NEXT_PUBLIC_*`）。全部频道（`60s`、`ai-news?all=true`、`weibo`、`bili`、`zhihu`、`baidu/hot`、`toutiao`、`douyin`、`quark`、`history`、`it-news`）均优先请求自托管 Worker，并在失败/403/超时/空数据时自动静默回退公开直连源。此为纯出站数据请求，应用前端、认证与存储仍在 Google Cloud Run / Firebase Auth / Firestore，无 Cloudflare 账号、SDK 或组件绑定耦合。
 
 ---
 
@@ -255,3 +255,8 @@ Google 运行 Next.js 有两条官方路径：**Firebase App Hosting** 和 **Clo
 
 5. **Google Sign-In 配置实测结果**：
    - Provider 已启用；Firebase Auth 授权域名列表已包含：`tensile-bindery-s4flp.firebaseapp.com`、`tensile-bindery-s4flp.web.app`、`shn-google-148192223707.us-east1.run.app`、`shn-google-7gtliedqnq-ue.a.run.app`、`localhost`、`shn-news.cloud.run`。
+
+6. **2026-12-28 架构与安全演进补充**：
+   - **Cloud Run 限流 IP 解析**：`X-Forwarded-For` 由 Google Front End 将真实客户端 IP 追加在最右侧，服务端 `getClientIpKey()` 取最右侧分段以防伪造请求头绕过单 IP 限流。
+   - **SSRF 与本机开发 Fake-IP 兼容**：字面量 `198.18.0.0/15` URL 在所有环境严格拦截；DNS 解析结果在 Cloud Run（`K_SERVICE`）与 `CI` 严格拦截 `198.18.0.0/15`，仅本机开发兼容 TUN Fake-IP 代理。
+   - **全频道 `60s.oheng.com/v3` 对齐与 CI**：全部 11 个数据通道（`60s`、`ai-news?all=true` 与 9 个热榜含 `bili`/`quark`/`history`/`it-news`）统一优先自托管 Worker 并兼容 `HOT_LIST_API_BASE_URL` / `HOT_LIST_API_KEY` 别名；GitHub Actions CI 对齐 `pnpm` 11。

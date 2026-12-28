@@ -71,15 +71,21 @@ export const DEFAULT_RSS_SOURCES: RssSource[] = [
     enabled: true,
   },
   {
-    id: 'default-36kr',
-    name: '36氪',
-    url: 'https://36kr.com/feed',
-    enabled: true,
-  },
-  {
     id: 'default-sspai',
     name: '少数派',
     url: 'https://sspai.com/feed',
+    enabled: true,
+  },
+  {
+    id: 'default-bbc',
+    name: 'BBC News',
+    url: 'https://feeds.bbci.co.uk/news/rss.xml',
+    enabled: false,
+  },
+  {
+    id: 'default-sina',
+    name: '新浪新闻',
+    url: 'https://rss.sina.com.cn/news/china/focus15.xml',
     enabled: false,
   },
 ]

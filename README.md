@@ -6,12 +6,12 @@
 
 ## 架构概览
 
-- **框架**：Next.js `16.5.3`（App Router, `output: 'standalone'`）+ React `19.3.1` + TypeScript `6.0.3`
-- **样式与组件**：Tailwind CSS `4.3.5` + Radix UI 原语 + `lucide-react` + `framer-motion` + 自托管 `@fontsource/manrope`
+- **框架**：Next.js `16.5.3`（App Router, `output: 'standalone'`, SSR）+ React `19.3.1` + TypeScript `6.0.3`
+- **样式与组件**：Tailwind CSS `4.3.5`（Editorial Soft UI Evolution 亮/暗双模式令牌 + 分层阴影）+ Radix UI 原语 + 原生 `<dialog>` 移动端抽屉 + 纯 CSS 合成层倾斜 + 零依赖渐变无障碍 SVG 图表 + `lucide-react` + 自托管 `@fontsource/manrope`
 - **托管平台**：Google Cloud Run（Starter Tier：`--runtime nodejs24 --no-build --max=1 --no-cpu-boost`）
 - **身份认证**：Firebase Authentication（Google 登录，桌面 Popup / 移动端与拦截降级 Redirect）
-- **云端同步**：Cloud Firestore（Web 客户端 SDK + `firestore.rules` UID 隔离；按需 `getDoc`/`setDoc` + 2 秒防抖，不使用 `onSnapshot` 常驻监听）
-- **服务端聚合与 RSS 代理**：Node.js Route Handlers（`GET /api/home`、`GET /api/board/[key]`、`POST /api/rss/fetch`），内置 LRU+TTL 内存缓存、in-flight 并发合并与严格 SSRF 防护
+- **云端同步**：Cloud Firestore（Web 客户端 SDK + `writeBatch` + `firestore.rules` UID 隔离；按需 `getDoc`/`setDoc` + 2 秒防抖 + 等时间戳跳过重复写入，不使用 `onSnapshot` 常驻监听）
+- **服务端聚合与 RSS 代理**：Node.js Route Handlers（`GET /api/home`、`GET /api/board/[key]`、`POST /api/rss/fetch`），内置 LRU+TTL 内存缓存、陈旧缓存兜底、in-flight 并发合并、Cloud Run 末尾 IP 抗伪造限流、跨站校验与严格 SSRF 防护
 
 ## 环境变量说明
 
@@ -34,7 +34,7 @@ SIXTY_S_WORKER_BASE_URL=https://60s.oheng.com/v3
 SIXTY_S_WORKER_API_KEY=
 ```
 
-默认开启并使用部署者自托管的 `60s` Worker 作为优先数据源（`60s`、`weibo`、`zhihu`、`baidu/hot`、`toutiao`、`douyin` 优先请求 Worker，AI-Bot 失败时先兜底 Worker `it-news` 再兜底 IT之家 RSS），任意请求失败/非 200/超时/空数据时自动回退公开直连源；`bili` 与 `quark` 维持直连主路径。设为 `SIXTY_S_WORKER_ENABLED=false` 可一键关闭 Worker 并完全直走公开源。
+默认开启并使用部署者自托管完整版 `60s` Worker（`https://60s.oheng.com/v3`，配合 `SIXTY_S_WORKER_API_KEY` 发送 `X-60s-Api-Key`，同时兼容 `HOT_LIST_API_BASE_URL` / `HOT_LIST_API_KEY` 别名）作为全频道优先数据源（`60s`、`ai-news?all=true`、`weibo`、`bili`、`zhihu`、`baidu/hot`、`toutiao`、`douyin`、`quark`、`history`、`it-news` 全部优先请求 Worker），任意请求失败/非 200/超时/空数据时自动静默回退公开直连源。设为 `SIXTY_S_WORKER_ENABLED=false` 可一键关闭 Worker 并完全直走公开源。
 
 ### Cloud Run `--no-build` 运行时注入机制
 
@@ -77,10 +77,14 @@ cd .next/standalone
 
 - `GET /healthz` / `GET /api/healthz`：返回 `{ "ok": true, "service": "shaking-head-news-google" }`
 - `GET /api/home`：并发聚合每日简报（60s）、AI/IT 资讯、微博/B站/知乎热榜（支持 `?refresh=1`）
-- `GET /api/board/[key]`：热榜分类（`weibo`、`bili`、`zhihu`、`baidu`、`douyin`、`toutiao`、`quark`）
+- `GET /api/board/[key]`：热榜分类（`weibo`、`bili`、`zhihu`、`baidu`、`toutiao`、`douyin`、`quark`、`history`、`it-news`）
 - `POST /api/rss/fetch`：带严格 SSRF 防护的自定义 RSS/Atom 代理解析（仅 HTTPS、DNS 全记录校验、重定向逐跳复检、1 MiB 限制）
 - `/`：首页阅读视图；`/stats`：阅读统计；`/settings`：旋转、外观、RSS/OPML 与云同步；`/about`：关于与技术栈说明
 
+
+## 版本与变更记录
+
+- 当前版本：`2026.12.28`（与 Vercel 版、Cloudflare 版统一采用 `YYYY.MM.DD` 日历版本号，详见 [CHANGELOG.md](./CHANGELOG.md)）
 
 ## License
 

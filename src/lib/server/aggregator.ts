@@ -33,13 +33,16 @@ const AI_NEWS_TTL_MS = 10 * 60 * 1000
 const DAILY_60S_TTL_MS = 20 * 60 * 1000
 const RSS_FEED_TTL_MS = 5 * 60 * 1000
 
-const WORKER_BOARD_PATHS: Partial<Record<HotBoardKey, string>> = {
+const WORKER_BOARD_PATHS: Record<HotBoardKey, string> = {
   weibo: '/weibo',
+  bili: '/bili',
   zhihu: '/zhihu',
   baidu: '/baidu/hot',
   toutiao: '/toutiao',
   douyin: '/douyin',
+  quark: '/quark',
   history: '/history',
+  'it-news': '/it-news',
 }
 
 function isSixtySWorkerEnabled(): boolean {
@@ -48,12 +51,16 @@ function isSixtySWorkerEnabled(): boolean {
 }
 
 function getSixtySWorkerBaseUrl(): string {
-  const raw = process.env.SIXTY_S_WORKER_BASE_URL?.trim() || DEFAULT_SIXTY_S_WORKER_BASE_URL
+  const raw =
+    process.env.SIXTY_S_WORKER_BASE_URL?.trim() ||
+    process.env.HOT_LIST_API_BASE_URL?.trim() ||
+    DEFAULT_SIXTY_S_WORKER_BASE_URL
   return raw.replace(/\/+$/, '')
 }
 
 function getSixtySWorkerApiKey(): string | undefined {
-  const raw = process.env.SIXTY_S_WORKER_API_KEY?.trim()
+  const raw =
+    process.env.SIXTY_S_WORKER_API_KEY?.trim() || process.env.HOT_LIST_API_KEY?.trim()
   return raw || undefined
 }
 
@@ -490,8 +497,49 @@ function normalizeWorkerItNewsDate(
   return fallbackIso
 }
 
+async function fetchWorkerAiNews(limit = 25): Promise<AiNewsPayload | null> {
+  // Pass ?all=true on v3 because the default single-day query returns [] on
+  // weekends and public holidays (aligned with Vercel & Cloudflare editions).
+  const body = await fetchWorkerJson('/ai-news?all=true')
+  if (!isRecord(body)) return null
+
+  const payload = isRecord(body.data) ? body.data : body
+  const rawList = Array.isArray(payload.news)
+    ? payload.news
+    : Array.isArray(body.news)
+      ? body.news
+      : null
+  if (!rawList || rawList.length === 0) return null
+
+  const fallbackIso = getShanghaiDateParts(0).iso
+  const defaultDate = asString(payload.date).trim() || fallbackIso
+  const news = rawList
+    .map((entry): AiNewsItem | null => {
+      if (!isRecord(entry)) return null
+      const title = decodeHtmlEntities(asString(entry.title))
+      const url = normalizeHttpsUrl(entry.url || entry.link)
+      if (!title || !url) return null
+      return {
+        title,
+        description: decodeHtmlEntities(asString(entry.description || entry.detail)),
+        url,
+        source: decodeHtmlEntities(asString(entry.source)) || 'AI News',
+        date: asString(entry.date).trim() || defaultDate,
+      }
+    })
+    .filter((item): item is AiNewsItem => item !== null)
+    .slice(0, limit)
+
+  if (news.length === 0) return null
+  return {
+    date: news[0].date || defaultDate,
+    news,
+    provider: '60s-worker',
+  }
+}
+
 async function fetchWorkerItNewsFallback(limit = 25): Promise<AiNewsPayload | null> {
-  const body = await fetchWorkerJson('/it-news')
+  const body = await fetchWorkerJson(`/it-news?limit=${limit}`)
   if (!Array.isArray(body) || body.length === 0) return null
 
   const fallbackIso = getShanghaiDateParts(0).iso
@@ -539,6 +587,15 @@ async function fetchItHomeFallback(limit = 25): Promise<AiNewsPayload> {
 }
 
 export async function fetchAiNewsRaw(): Promise<AiNewsPayload> {
+  if (isSixtySWorkerEnabled()) {
+    try {
+      const fromWorkerAi = await fetchWorkerAiNews(25)
+      if (fromWorkerAi) return fromWorkerAi
+    } catch {
+      // Fall back to direct AI-Bot, Worker IT news, or IT之家 RSS.
+    }
+  }
+
   try {
     const html = await fetchUpstreamText('https://ai-bot.cn/daily-ai-news/')
     const parsed = parseAiBotHtml(html)
@@ -803,6 +860,16 @@ async function fetchHistory(): Promise<HotBoardItem[]> {
     .slice(0, 30)
 }
 
+async function fetchItNewsDirect(): Promise<HotBoardItem[]> {
+  const fallback = await fetchItHomeFallback(30)
+  return fallback.news.map((item) => ({
+    title: item.title,
+    url: item.url,
+    description: item.description || undefined,
+    hot: item.date || undefined,
+  }))
+}
+
 const BOARD_FETCHERS: Record<HotBoardKey, () => Promise<HotBoardItem[]>> = {
   weibo: fetchWeibo,
   bili: fetchBili,
@@ -812,6 +879,7 @@ const BOARD_FETCHERS: Record<HotBoardKey, () => Promise<HotBoardItem[]>> = {
   toutiao: fetchToutiao,
   quark: fetchQuark,
   history: fetchHistory,
+  'it-news': fetchItNewsDirect,
 }
 
 function mapWorkerHotBoardItems(body: unknown): HotBoardItem[] {
@@ -832,7 +900,7 @@ function mapWorkerHotBoardItems(body: unknown): HotBoardItem[] {
       const url = normalizeHttpsUrl(entry.url || entry.link)
       if (!title || !url) return null
 
-      const rawHotValue = entry.hotValue
+      const rawHotValue = entry.hotValue ?? entry.hot_value
       const parsedHotValue =
         typeof rawHotValue === 'number'
           ? rawHotValue
@@ -841,9 +909,15 @@ function mapWorkerHotBoardItems(body: unknown): HotBoardItem[] {
             : Number.NaN
       const hasHotValue = Number.isFinite(parsedHotValue) && parsedHotValue > 0
       const yearText = asString(entry.year).trim()
+      const publishedText = normalizeWorkerItNewsDate(entry.published, entry.publishedAt, '')
       const hotText =
         asString(entry.hot).trim() ||
-        (hasHotValue ? formatHotScore(parsedHotValue) : yearText ? `${yearText}年` : '')
+        asString(entry.hot_value_desc).trim() ||
+        (hasHotValue
+          ? formatHotScore(parsedHotValue)
+          : yearText
+            ? `${yearText}年`
+            : publishedText)
       const description = decodeHtmlEntities(asString(entry.description))
       const cover = normalizeHttpsUrl(entry.cover)
       const id = asString(entry.id).trim()
@@ -908,16 +982,17 @@ export async function getCachedRssFeed(
 ): Promise<RssFeedResponse> {
   const normalizedKey = `rss:${rawUrl.trim().replace(/\/+$/, '').toLowerCase()}`
   const maxItems = options.maxItems ?? 30
+  const cacheItemsCap = Math.max(maxItems, 30)
   if (!options.refresh) {
     const cached = readCache<RssFeedResponse>(normalizedKey)
     if (cached) {
-      return { ...cached, cached: true }
+      return { ...cached, items: cached.items.slice(0, maxItems), cached: true }
     }
   }
 
-  return resolveCached(normalizedKey, RSS_FEED_TTL_MS, Boolean(options.refresh), async () => {
+  const full = await resolveCached(normalizedKey, RSS_FEED_TTL_MS, Boolean(options.refresh), async () => {
     const { finalUrl, xml } = await safeFetchRssXml(rawUrl)
-    const feed = parseFeedXml(xml, finalUrl, maxItems)
+    const feed = parseFeedXml(xml, finalUrl, cacheItemsCap)
     return {
       ok: true as const,
       feedTitle: feed.feedTitle,
@@ -926,6 +1001,8 @@ export async function getCachedRssFeed(
       cached: false,
     }
   })
+
+  return { ...full, items: full.items.slice(0, maxItems) }
 }
 
 export async function fetchAggregatedRssFeeds(

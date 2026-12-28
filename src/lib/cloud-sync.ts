@@ -41,6 +41,14 @@ export function shouldAdoptRemote(localUpdatedAt: number, remoteUpdatedAt: numbe
   return remoteUpdatedAt > localUpdatedAt
 }
 
+export function shouldPushLocal(
+  localUpdatedAt: number,
+  remoteUpdatedAt: number | null
+): boolean {
+  if (remoteUpdatedAt === null) return true
+  return localUpdatedAt > remoteUpdatedAt
+}
+
 export async function pullCloudSnapshot(
   db: Firestore,
   uid: string,

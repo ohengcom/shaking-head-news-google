@@ -82,9 +82,9 @@ describe('server in-memory rate limit & request hardening', () => {
     expect(isCrossSiteRequest(cloudRunProxied)).toBe(false)
   })
 
-  it('extracts first forwarded client IP safely', () => {
+  it('extracts rightmost forwarded client IP to resist X-Forwarded-For spoofing on Cloud Run', () => {
     const req = new Request('https://shn-news.cloud.run/api/home', {
-      headers: { 'x-forwarded-for': '203.0.113.10, 10.0.0.1' },
+      headers: { 'x-forwarded-for': '198.51.100.99, 203.0.113.10' },
     })
     expect(getClientIpKey(req)).toBe('203.0.113.10')
   })
