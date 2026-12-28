@@ -1,6 +1,7 @@
 'use client'
 
-import { Cloud, ShieldCheck, Sparkles } from 'lucide-react'
+import Link from 'next/link'
+import { BookOpen, Cloud, ShieldCheck, Sparkles } from 'lucide-react'
 import { useI18n } from '@/lib/i18n'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,12 +12,12 @@ const GOOGLE_STACK = [
   'TypeScript 6.0.3',
   'Tailwind CSS 4.3.5',
   'Google Cloud Run (Node.js 24)',
-  'Cloud Firestore (Web SDK + writeBatch + Rules)',
-  'Firebase Authentication (Google Sign-In)',
-  'fast-xml-parser (processEntities: false)',
-  'Pure CSS Compositor Tilt',
-  'Native <dialog> Drawer',
-  'Radix UI',
+  'Bilingual /api/brief (60s Worker + BBC/NPR RSS)',
+  'Web Audio API Zero-Asset Chimes',
+  'Document Picture-in-Picture Companion',
+  'Pure CSS Compositor Stage + Zero-Clip Math',
+  'Native <dialog> & <details> UI',
+  'Cloud Firestore & Firebase Auth Ready',
   'Vitest',
 ]
 
@@ -93,6 +94,22 @@ export function AboutClient() {
           <p className="mx-auto max-w-2xl text-base leading-relaxed text-[hsl(var(--muted-foreground))]">
             {t('aboutLead')}
           </p>
+          <div className="flex flex-wrap justify-center gap-2.5 pt-2">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-[hsl(var(--primary))] px-4 py-2 text-xs font-semibold text-[hsl(var(--primary-foreground))] shadow-[var(--shadow-sm)] transition-opacity hover:opacity-90"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('navBreak')}</span>
+            </Link>
+            <Link
+              href="/guide"
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--surface-subtle))] px-4 py-2 text-xs font-semibold text-[hsl(var(--foreground))] transition-colors hover:border-[hsl(var(--primary)/0.45)] hover:text-[hsl(var(--primary))]"
+            >
+              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('navGuide')}</span>
+            </Link>
+          </div>
         </div>
       </section>
 

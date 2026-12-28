@@ -11,7 +11,6 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
-import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import {
   DEFAULT_RSS_SOURCES,
@@ -48,6 +47,7 @@ import {
 import { clamp, formatLocalDateKey, getRecentDateKeys } from '@/lib/utils'
 import { useAuth } from '@/components/auth-provider'
 import { I18nProvider } from '@/lib/i18n'
+import { hasExplicitLanguageChoice } from '@/lib/lab-storage'
 import { dedupeRssSources } from '@/lib/opml'
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
@@ -100,7 +100,6 @@ interface AppSettingsContextValue {
 const AppSettingsContext = createContext<AppSettingsContextValue | null>(null)
 
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
-  const pathname = usePathname()
   const { user, services } = useAuth()
   const { setTheme } = useTheme()
 
@@ -155,6 +154,14 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     queueMicrotask(() => {
       if (cancelled) return
       const loadedSettings = loadLocalSettings()
+      if (
+        loadedSettings.updatedAt === 0 &&
+        !hasExplicitLanguageChoice() &&
+        typeof navigator !== 'undefined' &&
+        navigator.language
+      ) {
+        loadedSettings.language = navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en'
+      }
       const loadedRss = loadLocalRssEnvelope()
       const loadedStats = loadLocalStatsMap()
       const loadedPrefs = loadLocalOnlyPrefs()
@@ -514,7 +521,8 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer)
   }, [storageReady, incrementTodayStats])
 
-  const isReadingPage = pathname === '/'
+  // v2 Desktop Neck Lab owns stage movement on `/`; disable legacy v1 whole-page 2° tilt timer.
+  const isReadingPage = false
   const effectiveRotationActive =
     storageReady &&
     isReadingPage &&

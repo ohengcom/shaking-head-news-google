@@ -28,8 +28,9 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://shn-news.cloud.run'),
-  title: 'Shaking Head News · 摇头新闻',
-  description: '边看新闻，边用轻微页面旋转打断固定阅读姿势（非医疗工具 · Google Cloud 版）',
+  title: 'Shaking Head News · 摇头新闻 Desktop Neck Lab',
+  description:
+    '面向桌面固定显示器的 3 分钟循证颈眼微休息实验室：视觉靶点引导慢转头与深层颈肌激活，停稳后阅读每日 60s / BBC 简报，收尾 20 秒真离屏远眺。',
   manifest: '/manifest.webmanifest',
   icons: {
     icon: '/icon.svg',
@@ -37,8 +38,9 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     url: 'https://shn-news.cloud.run',
-    title: 'Shaking Head News · 摇头新闻',
-    description: '边看每日简报、热榜、AI/IT 资讯与个人 RSS，边用轻微页面旋转提醒打断久坐姿势。',
+    title: 'Shaking Head News · Desktop Neck Lab',
+    description:
+      'Give your neck a 3-minute evidence-based desk break with settled daily brief reading and a 20-second eyes-off-screen far gaze.',
     siteName: 'Shaking Head News',
   },
 }

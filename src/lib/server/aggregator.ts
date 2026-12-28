@@ -10,6 +10,10 @@
 import type {
   AiNewsItem,
   AiNewsPayload,
+  BriefApiResponse,
+  BriefItem,
+  BriefLanguage,
+  BriefProvider,
   Daily60sPayload,
   HomeApiResponse,
   HomeSourceError,
@@ -31,7 +35,20 @@ const STALE_GRACE_MS = 60 * 60 * 1000
 const BOARD_TTL_MS = 5 * 60 * 1000
 const AI_NEWS_TTL_MS = 10 * 60 * 1000
 const DAILY_60S_TTL_MS = 20 * 60 * 1000
+const ENGLISH_BRIEF_TTL_MS = 15 * 60 * 1000
 const RSS_FEED_TTL_MS = 5 * 60 * 1000
+
+const ENGLISH_BRIEF_PRIMARY = {
+  url: 'https://feeds.bbci.co.uk/news/rss.xml',
+  sourceName: 'BBC Top Stories',
+  provider: 'bbc-rss' as const,
+}
+
+const ENGLISH_BRIEF_FALLBACK = {
+  url: 'https://feeds.npr.org/1001/rss.xml',
+  sourceName: 'NPR Top News',
+  provider: 'npr-rss' as const,
+}
 
 const WORKER_BOARD_PATHS: Record<HotBoardKey, string> = {
   weibo: '/weibo',
@@ -958,6 +975,116 @@ export async function getDaily60s(refresh = false): Promise<Daily60sPayload> {
     refresh,
     fetchDaily60sRaw
   )
+}
+
+function stripLeadingIndex(text: string): string {
+  return text.replace(/^\s*\d+\s*[.、:：)）]\s*/, '').trim()
+}
+
+function trimBriefDescription(text: string, maxLen = 140): string {
+  const clean = text.trim()
+  if (!clean) return ''
+  if (clean.length <= maxLen) return clean
+  return `${clean.slice(0, maxLen).trimEnd()}…`
+}
+
+async function fetchEnglishBriefRaw(): Promise<BriefApiResponse> {
+  const candidates = [
+    { ...ENGLISH_BRIEF_PRIMARY, fallbackUsed: false },
+    { ...ENGLISH_BRIEF_FALLBACK, fallbackUsed: true },
+  ]
+
+  let lastError: unknown = null
+
+  for (const candidate of candidates) {
+    try {
+      const { finalUrl, xml } = await safeFetchRssXml(candidate.url)
+      const parsed = parseFeedXml(xml, finalUrl, 12)
+      const items: BriefItem[] = parsed.items
+        .map((item, idx): BriefItem | null => {
+          const title = item.title.trim()
+          if (!title) return null
+          const desc = trimBriefDescription(item.description || '')
+          return {
+            id: `${candidate.provider}-${idx + 1}`,
+            title,
+            description: desc && desc !== title ? desc : undefined,
+            url: item.link || undefined,
+            source: candidate.sourceName,
+            publishedAt: item.pubDate || undefined,
+          }
+        })
+        .filter((item): item is BriefItem => item !== null)
+        .slice(0, 12)
+
+      if (items.length > 0) {
+        const todayIso = new Date().toISOString().slice(0, 10)
+        return {
+          ok: true,
+          lang: 'en',
+          date: items[0]?.publishedAt || todayIso,
+          sourceName: candidate.sourceName,
+          provider: candidate.provider,
+          fallbackUsed: candidate.fallbackUsed,
+          generatedAt: new Date().toISOString(),
+          items,
+        }
+      }
+    } catch (error) {
+      lastError = error
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Unable to fetch English brief from BBC or NPR RSS')
+}
+
+export async function getEnglishBrief(refresh = false): Promise<BriefApiResponse> {
+  return resolveCached('brief:en:v2', ENGLISH_BRIEF_TTL_MS, refresh, fetchEnglishBriefRaw)
+}
+
+export async function getBriefData(
+  lang: BriefLanguage,
+  options: { refresh?: boolean } = {}
+): Promise<BriefApiResponse> {
+  const refresh = Boolean(options.refresh)
+
+  if (lang === 'en') {
+    return getEnglishBrief(refresh)
+  }
+
+  const daily = await getDaily60s(refresh)
+  const provider: BriefProvider =
+    daily.source === '60s-worker'
+      ? '60s-worker'
+      : daily.source === 'jsdelivr'
+        ? 'jsdelivr'
+        : daily.source === 'github-raw'
+          ? 'github-raw'
+          : 'fallback'
+
+  const items: BriefItem[] = daily.news.slice(0, 15).map((line, idx) => ({
+    id: `zh-60s-${daily.date}-${idx + 1}`,
+    title: stripLeadingIndex(line) || line.trim(),
+    url: daily.url || undefined,
+    source: '每日 60s 简报',
+    publishedAt: daily.date,
+  }))
+
+  return {
+    ok: true,
+    lang: 'zh',
+    date: daily.date,
+    dayOfWeek: daily.dayOfWeek,
+    lunarDate: daily.lunarDate || undefined,
+    tip: daily.tip || undefined,
+    sourceName: '每日 60s 简报',
+    provider,
+    fallbackUsed: provider !== '60s-worker',
+    generatedAt: new Date().toISOString(),
+    items,
+  }
 }
 
 export async function getAiNews(refresh = false): Promise<AiNewsPayload> {

@@ -40,7 +40,7 @@ const looksEsm =
   /^\s*(?:import\s|export\s)/m.test(serverSource) && !/\brequire\s*\(/.test(serverSource)
 
 const rootPkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'))
-const appVersion = typeof rootPkg.version === 'string' && rootPkg.version.trim() ? rootPkg.version.trim() : '2026.12.28'
+const appVersion = typeof rootPkg.version === 'string' && rootPkg.version.trim() ? rootPkg.version.trim() : '2026.12.28+v2'
 
 const minimalPkg = {
   name: 'shaking-head-news-google-standalone',

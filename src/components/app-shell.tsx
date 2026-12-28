@@ -4,43 +4,25 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  BarChart3,
+  BookOpen,
   Heart,
   Info,
   Languages,
-  LogIn,
   Menu,
   Monitor,
   Moon,
-  Newspaper,
-  Pause,
-  Play,
-  RotateCcw,
-  Settings,
-  SlidersHorizontal,
+  Sparkles,
   Sun,
   X,
 } from 'lucide-react'
 import { useAppSettings } from '@/components/app-settings-provider'
-import { useAuth } from '@/components/auth-provider'
 import { RuntimeRecovery } from '@/components/runtime-recovery'
 import { useI18n } from '@/lib/i18n'
+import { markExplicitLanguageChoice } from '@/lib/lab-storage'
 import { cn } from '@/lib/utils'
 import packageJson from '../../package.json'
 import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Slider } from '@/components/ui/slider'
-import { Label } from '@/components/ui/label'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog'
 
-const INTERACTIVE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'])
 const REMINDER_INTERVAL_MS = 30 * 60 * 1000
 
 function GitHubIcon({ className }: { className?: string }) {
@@ -48,17 +30,6 @@ function GitHubIcon({ className }: { className?: string }) {
     <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.52 2.87 8.35 6.84 9.71.5.1.68-.22.68-.49v-1.9c-2.78.62-3.37-1.22-3.37-1.22-.45-1.19-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.86.09-.67.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0 1 12 6.95c.85 0 1.7.12 2.5.35 1.9-1.33 2.74-1.05 2.74-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.8-4.57 5.06.36.32.68.95.68 1.91v2.8c0 .27.18.59.69.49A10.08 10.08 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z" />
     </svg>
-  )
-}
-
-function isEditableOrInteractive(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  if (target.isContentEditable) return true
-  if (INTERACTIVE_TAGS.has(target.tagName)) return true
-  return (
-    target.closest(
-      'input, textarea, select, button, a[href], [contenteditable="true"], [role="button"], [role="slider"], [role="switch"], [role="tab"], [role="dialog"], dialog'
-    ) !== null
   )
 }
 
@@ -85,27 +56,12 @@ function supportsTopLayerExitAnimation(): boolean {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const { t, language } = useI18n()
-  const {
-    settings,
-    updateSettings,
-    reminderEnabled,
-    angle,
-    isPaused,
-    prefersReducedMotion,
-    effectiveRotationActive,
-    togglePause,
-    resetAngle,
-  } = useAppSettings()
-  const { isConfigured, user, signInWithGoogle } = useAuth()
-  const [quickOpen, setQuickOpen] = useState(false)
+  const { settings, updateSettings, reminderEnabled } = useAppSettings()
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   const drawerRef = useRef<HTMLDialogElement | null>(null)
   const drawerSheetRef = useRef<HTMLElement | null>(null)
   const drawerId = useId()
-
-  const isReadingPage = pathname === '/'
-  const displayAngle = isReadingPage ? angle : 0
 
   const openDrawer = useCallback(() => {
     const dialog = drawerRef.current
@@ -149,20 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, [pathname])
 
-  useEffect(() => {
-    if (!isReadingPage) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' || event.repeat || event.defaultPrevented) return
-      if (event.ctrlKey || event.metaKey || event.altKey) return
-      if (isEditableOrInteractive(event.target)) return
-      event.preventDefault()
-      togglePause()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isReadingPage, togglePause])
-
-  // Global posture-break desktop notification timer (active across all routes while visible).
+  // Optional desktop notification reminder (preserved for users who enabled it).
   useEffect(() => {
     if (!reminderEnabled || typeof window === 'undefined' || !('Notification' in window)) {
       return
@@ -192,10 +135,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => clearInterval(timer)
   }, [reminderEnabled, t])
 
+  // Streamlined v2 Desktop Neck Lab primary navigation (legacy routes remain intact on disk).
   const navItems = [
-    { href: '/', label: t('navHome'), icon: Newspaper },
-    { href: '/stats', label: t('navStats'), icon: BarChart3 },
-    { href: '/settings', label: t('navSettings'), icon: Settings },
+    { href: '/', label: t('navBreak'), icon: Sparkles },
+    { href: '/guide', label: t('navGuide'), icon: BookOpen },
     { href: '/about', label: t('navAbout'), icon: Info },
   ]
 
@@ -206,6 +149,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const toggleLanguage = () => {
+    markExplicitLanguageChoice()
     updateSettings({ language: language === 'zh' ? 'en' : 'zh' })
   }
 
@@ -215,9 +159,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       : settings.theme === 'light'
         ? t('themeLight')
         : t('themeSystem')
-
-  const initials = user?.displayName?.[0] || user?.email?.[0]?.toUpperCase() || 'G'
-  const showPlayIcon = isPaused || !settings.rotationEnabled
 
   return (
     <>
@@ -230,9 +171,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           {t('skipToContent')}
         </a>
 
-        {/* Floating Soft-UI Glass Header (inspired by Vercel & Cloudflare editions) */}
+        {/* Compact Single-Row Soft-UI Glass Header */}
         <div className="sticky top-3 z-40 mx-auto w-full max-w-6xl px-3 sm:px-6">
-          <header className="shn-glass-surface flex h-15 items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--border)/0.85)] bg-[hsl(var(--card)/0.82)] px-3.5 shadow-[var(--shadow-lg)] backdrop-blur-xl transition-[border-color,box-shadow,background-color] duration-200 sm:px-5">
+          <header className="shn-glass-surface flex h-14 items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--border)/0.85)] bg-[hsl(var(--card)/0.84)] px-3.5 shadow-[var(--shadow-lg)] backdrop-blur-xl transition-[border-color,box-shadow,background-color] duration-200 sm:px-5">
             <div className="flex items-center gap-4 lg:gap-6">
               <Link
                 href="/"
@@ -320,27 +261,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <GitHubIcon className="h-4 w-4" />
               </a>
 
-              {user ? (
-                <Link
-                  href="/settings"
-                  title={user.email || user.displayName || 'Account'}
-                  className="rounded-full focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:outline-none"
-                >
-                  <Avatar className="h-8 w-8 border border-[hsl(var(--border))] shadow-[var(--shadow-sm)]">
-                    <AvatarImage
-                      src={user.photoURL || undefined}
-                      alt={user.displayName || 'User'}
-                    />
-                    <AvatarFallback>{initials}</AvatarFallback>
-                  </Avatar>
-                </Link>
-              ) : isConfigured ? (
-                <Button variant="outline" size="sm" onClick={() => void signInWithGoogle()}>
-                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">{t('signInGoogle')}</span>
-                </Button>
-              ) : null}
-
               {/* Mobile Native <dialog> Navigation Drawer Trigger */}
               <div className="md:hidden">
                 <Button
@@ -359,7 +279,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </header>
         </div>
 
-        {/* Native Top-Layer Modal <dialog> Mobile Navigation Drawer (Modern Web Guidance) */}
+        {/* Native Top-Layer Modal <dialog> Mobile Navigation Drawer */}
         <dialog
           id={drawerId}
           ref={drawerRef}
@@ -437,23 +357,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         </dialog>
 
+        {/* Fixed 0-deg reference main viewport — stage never twists the entire page */}
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-3 pt-6 pb-20 focus:outline-none sm:px-6 sm:pt-7"
+          className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-3 pt-5 pb-12 focus:outline-none sm:px-6 sm:pt-6"
         >
-          <div
-            style={{ transform: `rotate(${displayAngle}deg)` }}
-            className="shn-reading-stage w-full"
-            data-testid="reading-rotation-container"
-          >
-            {children}
-          </div>
+          {children}
         </main>
 
-        {/* Dual-Column Soft-UI Footer with generous bottom clearance for the floating rotation pill */}
+        {/* Clean Dual-Column Soft-UI Footer */}
         <footer className="mt-auto border-t border-[hsl(var(--border)/0.85)] bg-[hsl(var(--card)/0.65)] backdrop-blur-sm">
-          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 pt-6 pb-24 text-xs text-[hsl(var(--muted-foreground))] sm:flex-row sm:px-6">
+          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs text-[hsl(var(--muted-foreground))] sm:flex-row sm:px-6">
             <div className="flex flex-col items-center gap-1 text-center sm:items-start sm:text-left">
               <div className="inline-flex flex-wrap items-center justify-center gap-1.5 font-medium text-[hsl(var(--foreground)/0.85)] sm:justify-start">
                 <Heart className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />
@@ -468,16 +383,16 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <div className="flex flex-wrap items-center justify-center gap-4">
               <Link
+                href="/guide"
+                className="transition-colors hover:text-[hsl(var(--primary))]"
+              >
+                {t('navGuide')}
+              </Link>
+              <Link
                 href="/about"
                 className="transition-colors hover:text-[hsl(var(--primary))]"
               >
                 {t('navAbout')}
-              </Link>
-              <Link
-                href="/settings"
-                className="transition-colors hover:text-[hsl(var(--primary))]"
-              >
-                {t('navSettings')}
               </Link>
               <a
                 href="https://github.com/ohengcom/shaking-head-news-google"
@@ -491,125 +406,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </footer>
-
-        {/* Glassmorphic Floating Rotation Control Capsule */}
-        {isReadingPage && (
-          <div
-            className="shn-glass-surface fixed right-4 bottom-4 left-4 z-40 mx-auto flex max-w-fit items-center gap-1.5 rounded-full border border-[hsl(var(--border)/0.9)] bg-[hsl(var(--card)/0.9)] px-2.5 py-1.5 shadow-[var(--shadow-lg)] backdrop-blur-xl sm:left-auto sm:px-3"
-            data-testid="rotation-quick-bar"
-          >
-            <Button
-              variant={effectiveRotationActive ? 'default' : 'outline'}
-              size="icon"
-              className="h-8 w-8 rounded-full"
-              onClick={togglePause}
-              aria-label={showPlayIcon ? t('resume') : t('pause')}
-              title={`${showPlayIcon ? t('resume') : t('pause')} (Space)`}
-            >
-              {showPlayIcon ? (
-                <Play className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 rounded-full"
-              onClick={resetAngle}
-              aria-label={t('resetAngle')}
-              title={t('resetAngle')}
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
-
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[hsl(var(--surface-subtle))] px-2.5 py-1 font-mono text-xs font-medium tabular-nums text-[hsl(var(--foreground))]">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'h-1.5 w-1.5 rounded-full',
-                  effectiveRotationActive
-                    ? 'bg-[hsl(var(--primary))] motion-safe:animate-pulse'
-                    : 'bg-[hsl(var(--muted-foreground)/0.5)]'
-                )}
-              />
-              {displayAngle > 0 ? `+${displayAngle.toFixed(1)}°` : `${displayAngle.toFixed(1)}°`}
-            </span>
-
-            <Dialog open={quickOpen} onOpenChange={setQuickOpen}>
-              <DialogTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 rounded-full"
-                  aria-label={t('quickParams')}
-                  title={t('quickParams')}
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
-              </DialogTrigger>
-              <DialogContent closeLabel={t('closeDialog')}>
-                <DialogHeader>
-                  <DialogTitle>{t('quickParams')}</DialogTitle>
-                  <DialogDescription>{t('nonMedicalNotice')}</DialogDescription>
-                </DialogHeader>
-                <div className="space-y-5">
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <Label>{t('intervalSec')}</Label>
-                      <span className="rounded-md bg-[hsl(var(--muted))] px-2 py-0.5 font-mono text-xs tabular-nums text-[hsl(var(--foreground))]">
-                        {settings.rotationInterval}
-                        {t('secondsUnit')}
-                      </span>
-                    </div>
-                    <Slider
-                      min={15}
-                      max={300}
-                      step={5}
-                      value={[settings.rotationInterval]}
-                      onValueChange={([value]) => {
-                        if (typeof value === 'number') updateSettings({ rotationInterval: value })
-                      }}
-                    />
-                  </div>
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <Label>{t('maxAngleDeg')}</Label>
-                      <span className="rounded-md bg-[hsl(var(--muted))] px-2 py-0.5 font-mono text-xs tabular-nums text-[hsl(var(--foreground))]">
-                        {settings.maxAngle.toFixed(1)}°
-                      </span>
-                    </div>
-                    <Slider
-                      min={0.5}
-                      max={5}
-                      step={0.5}
-                      value={[settings.maxAngle]}
-                      onValueChange={([value]) => {
-                        if (typeof value === 'number') updateSettings({ maxAngle: value })
-                      }}
-                    />
-                  </div>
-                </div>
-              </DialogContent>
-            </Dialog>
-
-            <span className="hidden items-center gap-1.5 border-l border-[hsl(var(--border))] pl-2.5 pr-1 text-xs text-[hsl(var(--muted-foreground))] sm:inline-flex">
-              <span>
-                {prefersReducedMotion && !settings.overrideReducedMotion
-                  ? t('rotationReduced')
-                  : effectiveRotationActive
-                    ? t('rotationActive')
-                    : t('rotationPaused')}
-              </span>
-              {effectiveRotationActive && (
-                <kbd className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--surface-subtle))] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[hsl(var(--foreground))]">
-                  Space
-                </kbd>
-              )}
-            </span>
-          </div>
-        )}
       </div>
     </>
   )

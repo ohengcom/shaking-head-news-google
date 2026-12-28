@@ -4,6 +4,17 @@ All notable changes to **Shaking Head News (Google Cloud Edition)** will be docu
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) with Calendar Versioning (`YYYY.MM.DD`), aligned with the Vercel and Cloudflare editions.
 
+## [2026.12.28+v2] - 2026-12-28 (Desktop Neck Lab v2)
+
+### Added
+
+- **Desktop Neck Lab v2 Fixed-Reference Stage (`/`)**: Redesigned the primary experience into an evidence-based 3-minute desktop micro-break workflow (`prep` → gentle left/right neck turns → Chin Tuck & scapular retraction with extended-exhale breathing halo → swappable lateral release with one-click `Replace` → 20-second text-free eyes-off-screen far gaze → local Feel Check micro-vote).
+- **Hard Safety Invariant & Rotated Zero-Clip Geometry (`src/lib/routine-engine.ts`)**: Pure deterministic state machine guarantees `showReadingText === false` and `cardTiltDeg === 0` during all transitions/movements; rotated bounding-box math keeps the card strictly inside stage bounds across desktop resolutions (`1280×720`–`3440×1440`) and `10°–20°` Classic Tilt comparison mode, paired with 3-preset display EOR calibration (`laptop` / `desktop` / `ultrawide` OSHA `<35°` clamp).
+- **Bilingual Authority Library & Science Guide (`/guide`, `src/data/authority-exercises.ts`)**: Full `zh`/`en` exercise dataset (7 drills, 4 excluded high-risk movements, 5 red-flag warnings, OSHA/AOA desk ergonomics checklist, and 20 deduplicated strict-HTTPS verified clinical references) plus in-stage clickable citation modals (`SourceCitationDialog`) and dual-view vector posture illustrations (`PostureFigureSvg`).
+- **Bilingual Brief API (`GET /api/brief?lang=zh|en`)**: Serves Chinese daily 60s brief (self-hosted `60s` Worker + static mirror fallback) and English BBC Top Stories RSS with silent NPR Top News RSS fallback through `safeFetchRssXml` SSRF protection, 15-minute memory cache, and rate-limited refresh cooldown.
+- **Zero-Asset Web Audio Chimes & Document PiP Companion**: Added synthesized singing-bowl chimes (`src/lib/sound-cues.ts`, default on with 1-click mute) so users keep eyes off-screen during the 20s far gaze, and an opt-in Document Picture-in-Picture floating micro-break timer (`src/lib/pip-companion.ts`) with graceful `document.title` fallback.
+- **Streamlined Navigation & Browser-Language Auto-Detection**: Focused top navigation on `Start Break /`, `Science Guide /guide`, and `About /about` while preserving legacy routes and Firestore foundations intact; expanded Vitest suite to **9 suites / 61 tests** (`tests/routine-engine.test.ts`, `tests/brief-api.test.ts`).
+
 ## [2026.12.28] - 2026-12-28
 
 ### Added

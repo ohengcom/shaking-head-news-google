@@ -1,17 +1,19 @@
-# Shaking Head News · 摇头新闻（Google Cloud 原生独立版）
+# Shaking Head News · 摇头新闻（Google Cloud · Desktop Neck Lab v2）
 
-边看每日简报（60s）、全网热榜、AI / IT 资讯与个人 RSS 订阅，边通过轻柔页面旋转提醒打断久坐与固定阅读姿势。
+面向桌面固定显示器的 **3 分钟循证颈眼微休息实验室**：固定显示器外框不动，由视觉锚点与双视角矢量动作图引导慢转头、深层颈肌激活（下巴水平后缩 Chin Tuck + 肩胛后缩）与侧倾放松，**停稳后再呈现 0° 水平清晰简报**（中文每日 60s / 英文 BBC Top Stories + NPR 兜底），收尾以 **20 秒真离屏远眺 + 零资源 Web Audio 轻柔提示音** 形成护眼闭环，并内置 **10°–20° 经典静态倾斜对比模式**。
 
-> **免责声明**：本工具仅为轻量阅读姿势提醒，非医疗器械，不构成任何医疗建议。系统开启“减少动态效果（prefers-reduced-motion）”时默认自动暂停旋转。
+> **免责声明**：本应用基于 Mayo Clinic、Cleveland Clinic、NHS、AOA、OSHA、Cochrane 与 JOSPT 等公开权威健康指南提供日常办公微休息参考，非医疗器械，不构成医疗诊断或治疗建议。系统开启“减少动态效果（prefers-reduced-motion）”时自动关闭平滑位移与倾斜；如有疼痛、手麻或头晕请立即按 `Esc` 停止并参阅 `/guide` 红旗警示。
 
 ## 架构概览
 
 - **框架**：Next.js `16.5.3`（App Router, `output: 'standalone'`, SSR）+ React `19.3.1` + TypeScript `6.0.3`
-- **样式与组件**：Tailwind CSS `4.3.5`（Editorial Soft UI Evolution 亮/暗双模式令牌 + 分层阴影）+ Radix UI 原语 + 原生 `<dialog>` 移动端抽屉 + 纯 CSS 合成层倾斜 + 零依赖渐变无障碍 SVG 图表 + `lucide-react` + 自托管 `@fontsource/manrope`
+- **Desktop Neck Lab v2 核心体验**：
+  - **固定参照舞台**（`src/components/lab/neck-lab-stage.tsx`）：纯函数时间线引擎 `src/lib/routine-engine.ts` 强制保障转场期隐藏正文（`showReadingText === false`），配合旋转外接盒数学零裁切公式与三档显示器 EOR 校准（13"–16" 笔记本 / 22"–27" 标准屏 / 32"+ 带鱼屏 `<35°` 安全钳制）。
+  - **权威溯源与双语指南**（`src/data/authority-exercises.ts` & `/guide`）：完整中英双语 7 动作库、4 类刻意排除的禁忌动作、5 条红旗警示、OSHA/AOA 工位自检与 20 篇严格 HTTPS 官方文献。
+  - **零插件护眼与提醒**：零资源 Web Audio API 合成提示音（`src/lib/sound-cues.ts`）、可选 Document Picture-in-Picture 悬浮微休小窗（`src/lib/pip-companion.ts`，不支持时优雅降级至标签页标题倒计时）以及无焦虑本机体感微投票（`src/lib/lab-storage.ts`）。
+- **样式与组件**：Tailwind CSS `4.3.5`（Editorial Soft UI Evolution 亮/暗双模式令牌 + 分层阴影）+ Radix UI 原语 + 原生 `<dialog>` 移动端抽屉 + 原生 `<details>` 渐进展开 + 纯 CSS 合成层变换 + `lucide-react` + 自托管 `@fontsource/manrope`
 - **托管平台**：Google Cloud Run（Starter Tier：`--runtime nodejs24 --no-build --max=1 --no-cpu-boost`）
-- **身份认证**：Firebase Authentication（Google 登录，桌面 Popup / 移动端与拦截降级 Redirect）
-- **云端同步**：Cloud Firestore（Web 客户端 SDK + `writeBatch` + `firestore.rules` UID 隔离；按需 `getDoc`/`setDoc` + 2 秒防抖 + 等时间戳跳过重复写入，不使用 `onSnapshot` 常驻监听）
-- **服务端聚合与 RSS 代理**：Node.js Route Handlers（`GET /api/home`、`GET /api/board/[key]`、`POST /api/rss/fetch`），内置 LRU+TTL 内存缓存、陈旧缓存兜底、in-flight 并发合并、Cloud Run 末尾 IP 抗伪造限流、跨站校验与严格 SSRF 防护
+- **服务端聚合与安全底座**：Node.js Route Handlers（`GET /api/brief?lang=zh|en` 及兼容保留的 `/api/home`、`/api/board/[key]`、`/api/rss/fetch`），内置 LRU+TTL 内存缓存、陈旧缓存兜底、in-flight 并发合并、Cloud Run 末尾 IP 抗伪造限流、跨站校验与严格 SSRF 防护；完整保留 Firebase Auth 与按 UID 隔离的 Firestore 规则资产以便后续平滑扩展。
 
 ## 环境变量说明
 
@@ -76,15 +78,16 @@ cd .next/standalone
 ## 健康检查与主要路由
 
 - `GET /healthz` / `GET /api/healthz`：返回 `{ "ok": true, "service": "shaking-head-news-google" }`
-- `GET /api/home`：并发聚合每日简报（60s）、AI/IT 资讯、微博/B站/知乎热榜（支持 `?refresh=1`）
-- `GET /api/board/[key]`：热榜分类（`weibo`、`bili`、`zhihu`、`baidu`、`toutiao`、`douyin`、`quark`、`history`、`it-news`）
-- `POST /api/rss/fetch`：带严格 SSRF 防护的自定义 RSS/Atom 代理解析（仅 HTTPS、DNS 全记录校验、重定向逐跳复检、1 MiB 限制）
-- `/`：首页阅读视图；`/stats`：阅读统计；`/settings`：旋转、外观、RSS/OPML 与云同步；`/about`：关于与技术栈说明
+- `GET /api/brief?lang=zh|en`：Desktop Neck Lab v2 双语简报接口；`zh` 优先拉取自托管 `60s` Worker 并静默回退静态镜像，`en` 经严格 SSRF 校验拉取 BBC Top Stories RSS 并静默回退 NPR Top News RSS（最多 12 条，支持 `?refresh=1` 与 30s 刷新冷却）
+- `/`：Desktop Neck Lab v2 桌面 3 分钟微休息舞台（含 0° 静止完整简报折叠区）
+- `/guide`：中英双语《科学放松指南 / The Science Behind》（原则、4 禁忌、5 红旗、工位自检、7 动作全库与 20 篇官方文献）
+- `/about`：关于与技术栈说明
+- 兼容保留路由（未暴露在主导航，底层代码与测试完整保留）：`GET /api/home`、`GET /api/board/[key]`、`POST /api/rss/fetch`、`/stats`、`/settings`
 
 
 ## 版本与变更记录
 
-- 当前版本：`2026.12.28`（与 Vercel 版、Cloudflare 版统一采用 `YYYY.MM.DD` 日历版本号，详见 [CHANGELOG.md](./CHANGELOG.md)）
+- 当前版本：`2026.12.28+v2`（Desktop Neck Lab v2；与 Vercel 版、Cloudflare 版保持 `YYYY.MM.DD` 日历版本前缀，详见 [CHANGELOG.md](./CHANGELOG.md)）
 
 ## License
 

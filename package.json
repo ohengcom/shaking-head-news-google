@@ -1,8 +1,8 @@
 {
   "name": "shaking-head-news-google",
-  "version": "2026.12.28",
+  "version": "2026.12.28+v2",
   "private": true,
-  "description": "Shaking Head News (摇头新闻) — Pure Google Cloud Edition (Next.js 16 App Router + Cloud Run + Firestore + Firebase Auth)",
+  "description": "Shaking Head News (摇头新闻) — Google Cloud Desktop Neck Lab v2 (Next.js 16 App Router + Cloud Run + Firestore + Firebase Auth)",
   "engines": {
     "node": ">=24"
   },

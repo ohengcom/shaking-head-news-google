@@ -1,16 +1,19 @@
-import { HomeClient } from '@/components/home/home-client'
-import { getHomeData } from '@/lib/server/aggregator'
-import type { HomeApiResponse } from '@/types/news'
+import { NeckLabStage } from '@/components/lab/neck-lab-stage'
+import { getBriefData } from '@/lib/server/aggregator'
+import type { BriefApiResponse } from '@/types/news'
 
 export const dynamic = 'force-dynamic'
 
 export default async function HomePage() {
-  let initialHomeData: HomeApiResponse | null = null
-  try {
-    initialHomeData = await getHomeData({ refresh: false })
-  } catch {
-    initialHomeData = null
-  }
+  const [zhRes, enRes] = await Promise.allSettled([
+    getBriefData('zh', { refresh: false }),
+    getBriefData('en', { refresh: false }),
+  ])
 
-  return <HomeClient initialHomeData={initialHomeData} />
+  const initialZhBrief: BriefApiResponse | null =
+    zhRes.status === 'fulfilled' ? zhRes.value : null
+  const initialEnBrief: BriefApiResponse | null =
+    enRes.status === 'fulfilled' ? enRes.value : null
+
+  return <NeckLabStage initialZhBrief={initialZhBrief} initialEnBrief={initialEnBrief} />
 }
