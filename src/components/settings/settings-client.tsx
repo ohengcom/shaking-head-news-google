@@ -4,6 +4,7 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import {
   ArrowDown,
   ArrowUp,
+  Bell,
   Cloud,
   CloudOff,
   Download,
@@ -30,13 +31,17 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 
 export function SettingsClient() {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   const {
     settings,
     updateSettings,
     rssSources,
     setRssSources,
     resetRssSources,
+    dailyGoal,
+    setDailyGoal,
+    reminderEnabled,
+    setReminderEnabled,
     prefersReducedMotion,
     isSyncing,
     syncError,
@@ -48,23 +53,53 @@ export function SettingsClient() {
   const [newName, setNewName] = useState('')
   const [newUrl, setNewUrl] = useState('')
   const [rssMessage, setRssMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const [notifyMessage, setNotifyMessage] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  const handleToggleReminder = async (checked: boolean) => {
+    setNotifyMessage(null)
+    if (!checked) {
+      setReminderEnabled(false)
+      return
+    }
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setNotifyMessage(t('settingsNotifyUnsupported'))
+      setReminderEnabled(false)
+      return
+    }
+    if (Notification.permission === 'granted') {
+      setReminderEnabled(true)
+      return
+    }
+    try {
+      const result = await Notification.requestPermission()
+      if (result === 'granted') {
+        setReminderEnabled(true)
+      } else {
+        setReminderEnabled(false)
+        setNotifyMessage(t('settingsNotifyDenied'))
+      }
+    } catch {
+      setReminderEnabled(false)
+      setNotifyMessage(t('settingsNotifyDenied'))
+    }
+  }
 
   const handleAddRss = () => {
     const trimmedUrl = newUrl.trim()
     if (!trimmedUrl) {
-      setRssMessage({ kind: 'err', text: '请输入 RSS 订阅地址。' })
+      setRssMessage({ kind: 'err', text: t('rssErrEmptyUrl') })
       return
     }
     let parsed: URL
     try {
       parsed = new URL(trimmedUrl)
     } catch {
-      setRssMessage({ kind: 'err', text: '请输入合法的 URL。' })
+      setRssMessage({ kind: 'err', text: t('rssErrInvalidUrl') })
       return
     }
     if (parsed.protocol !== 'https:') {
-      setRssMessage({ kind: 'err', text: '出于安全考虑，仅支持 HTTPS 订阅地址。' })
+      setRssMessage({ kind: 'err', text: t('rssErrHttpsOnly') })
       return
     }
     const name = newName.trim() || parsed.hostname
@@ -77,7 +112,7 @@ export function SettingsClient() {
     setNewUrl('')
     setRssMessage({
       kind: 'ok',
-      text: addedCount > 0 ? `已添加订阅源：${name}` : '该订阅地址已存在，已自动去重。',
+      text: addedCount > 0 ? `${t('rssMsgAdded')}: ${name}` : t('rssMsgDuplicate'),
     })
   }
 
@@ -107,19 +142,22 @@ export function SettingsClient() {
       const xml = await file.text()
       const imported = parseOpmlXml(xml)
       if (imported.length === 0) {
-        setRssMessage({ kind: 'err', text: '未在 OPML 文件中找到有效的 outline xmlUrl。' })
+        setRssMessage({ kind: 'err', text: t('rssErrNoOpml') })
         return
       }
       const { merged, addedCount } = mergeRssSources(rssSources, imported)
       setRssSources(merged)
       setRssMessage({
         kind: 'ok',
-        text: `OPML 导入成功：共识别 ${imported.length} 个源，新增 ${addedCount} 个。`,
+        text: `${t('rssMsgOpmlImported')}: ${imported.length} (+${addedCount})`,
       })
     } catch (error: unknown) {
       setRssMessage({
         kind: 'err',
-        text: error instanceof Error ? `OPML 解析失败：${error.message}` : 'OPML 解析失败',
+        text:
+          error instanceof Error
+            ? `${t('rssMsgOpmlFailed')}: ${error.message}`
+            : t('rssMsgOpmlFailed'),
       })
     }
   }
@@ -135,7 +173,10 @@ export function SettingsClient() {
     anchor.click()
     anchor.remove()
     URL.revokeObjectURL(url)
-    setRssMessage({ kind: 'ok', text: `已导出 ${rssSources.length} 个订阅源为 OPML 2.0 文件。` })
+    setRssMessage({
+      kind: 'ok',
+      text: `${t('rssMsgOpmlExported')} (${rssSources.length})`,
+    })
   }
 
   return (
@@ -148,15 +189,15 @@ export function SettingsClient() {
       {/* Rotation settings */}
       <Card>
         <CardHeader>
-          <CardTitle>轻柔旋转与提醒</CardTitle>
+          <CardTitle>{t('settingsRotationTitle')}</CardTitle>
           <CardDescription>{t('nonMedicalNotice')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <Label htmlFor="rotation-enabled">启用页面轻柔旋转</Label>
+              <Label htmlFor="rotation-enabled">{t('settingsEnableRotation')}</Label>
               <p className="text-xs text-[hsl(var(--muted-foreground))]">
-                仅作用于首页新闻阅读区，设置与统计页保持水平静止。
+                {t('settingsEnableRotationDesc')}
               </p>
             </div>
             <Switch
@@ -169,11 +210,11 @@ export function SettingsClient() {
           {prefersReducedMotion && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
               <span className="text-amber-800 dark:text-amber-200">
-                检测到系统已开启“减少动态效果”，已默认暂停旋转。
+                {t('settingsReducedNotice')}
               </span>
               <div className="flex items-center gap-2">
                 <Label htmlFor="override-reduced" className="text-xs">
-                  仍要强制开启
+                  {t('settingsOverrideReduced')}
                 </Label>
                 <Switch
                   id="override-reduced"
@@ -185,12 +226,12 @@ export function SettingsClient() {
           )}
 
           <div className="space-y-2">
-            <Label>旋转模式</Label>
+            <Label>{t('settingsRotationMode')}</Label>
             <div className="flex flex-wrap gap-2">
               {(
                 [
-                  { value: 'swing', label: '左右摇摆 (swing)' },
-                  { value: 'tilt', label: '定向倾斜 (tilt)' },
+                  { value: 'swing', label: t('settingsModeSwing') },
+                  { value: 'tilt', label: t('settingsModeTilt') },
                 ] as Array<{ value: RotationMode; label: string }>
               ).map((option) => (
                 <Button
@@ -209,7 +250,7 @@ export function SettingsClient() {
             <div className="flex items-center justify-between">
               <Label>{t('intervalSec')}</Label>
               <span className="font-mono text-sm text-[hsl(var(--muted-foreground))]">
-                {settings.rotationInterval} 秒
+                {settings.rotationInterval} {t('secondsUnit')}
               </span>
             </div>
             <Slider
@@ -227,7 +268,7 @@ export function SettingsClient() {
             <div className="flex items-center justify-between">
               <Label>{t('maxAngleDeg')}</Label>
               <span className="font-mono text-sm text-[hsl(var(--muted-foreground))]">
-                {settings.maxAngle.toFixed(1)}°（安全上限 5°）
+                {settings.maxAngle.toFixed(1)}° ({t('angleCapHint')})
               </span>
             </div>
             <Slider
@@ -240,17 +281,55 @@ export function SettingsClient() {
               }}
             />
           </div>
+
+          <div className="space-y-2 border-t border-[hsl(var(--border))] pt-4">
+            <div className="flex items-center justify-between">
+              <Label>{t('settingsDailyGoal')}</Label>
+              <span className="font-mono text-sm text-[hsl(var(--muted-foreground))]">
+                {dailyGoal} {t('settingsGoalUnit')}
+              </span>
+            </div>
+            <Slider
+              min={5}
+              max={100}
+              step={5}
+              value={[dailyGoal]}
+              onValueChange={([value]) => {
+                if (typeof value === 'number') setDailyGoal(value)
+              }}
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <Label htmlFor="desktop-reminder" className="inline-flex items-center gap-1.5">
+                <Bell className="h-3.5 w-3.5 text-[hsl(var(--primary))]" />
+                {t('settingsDesktopReminder')}
+              </Label>
+              <p className="text-xs text-[hsl(var(--muted-foreground))]">
+                {t('settingsDesktopReminderDesc')}
+              </p>
+              {notifyMessage && (
+                <p className="mt-1 text-xs text-[hsl(var(--destructive))]">{notifyMessage}</p>
+              )}
+            </div>
+            <Switch
+              id="desktop-reminder"
+              checked={reminderEnabled}
+              onCheckedChange={(checked) => void handleToggleReminder(checked)}
+            />
+          </div>
         </CardContent>
       </Card>
 
       {/* Appearance & Reading */}
       <Card>
         <CardHeader>
-          <CardTitle>外观与阅读偏好</CardTitle>
+          <CardTitle>{t('settingsAppearanceTitle')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="space-y-2">
-            <Label>主题外观</Label>
+            <Label>{t('settingsThemeLabel')}</Label>
             <div className="flex flex-wrap gap-2">
               {(
                 [
@@ -272,7 +351,7 @@ export function SettingsClient() {
           </div>
 
           <div className="space-y-2">
-            <Label>界面语言</Label>
+            <Label>{t('settingsLangLabel')}</Label>
             <div className="flex flex-wrap gap-2">
               {(
                 [
@@ -293,14 +372,14 @@ export function SettingsClient() {
           </div>
 
           <div className="space-y-2">
-            <Label>字号缩放</Label>
+            <Label>{t('settingsFontLabel')}</Label>
             <div className="flex flex-wrap gap-2">
               {(
                 [
-                  { value: 'small', label: '偏小' },
-                  { value: 'medium', label: '标准' },
-                  { value: 'large', label: '偏大' },
-                  { value: 'xlarge', label: '超大' },
+                  { value: 'small', label: t('fontSmall') },
+                  { value: 'medium', label: t('fontMedium') },
+                  { value: 'large', label: t('fontLarge') },
+                  { value: 'xlarge', label: t('fontXlarge') },
                 ] as Array<{ value: FontSize; label: string }>
               ).map((option) => (
                 <Button
@@ -316,12 +395,12 @@ export function SettingsClient() {
           </div>
 
           <div className="space-y-2">
-            <Label>阅读密度</Label>
+            <Label>{t('settingsDensityLabel')}</Label>
             <div className="flex flex-wrap gap-2">
               {(
                 [
-                  { value: 'comfortable', label: '舒适' },
-                  { value: 'compact', label: '紧凑' },
+                  { value: 'comfortable', label: t('densityComfortable') },
+                  { value: 'compact', label: t('densityCompact') },
                 ] as Array<{ value: LayoutMode; label: string }>
               ).map((option) => (
                 <Button
@@ -343,8 +422,8 @@ export function SettingsClient() {
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle>RSS 订阅源与 OPML</CardTitle>
-              <CardDescription>仅允许 HTTPS 公开订阅源，服务端内置严格 SSRF 防护。</CardDescription>
+              <CardTitle>{t('settingsRssTitle')}</CardTitle>
+              <CardDescription>{t('settingsRssDesc')}</CardDescription>
             </div>
             <div className="flex flex-wrap gap-2">
               <input
@@ -356,15 +435,15 @@ export function SettingsClient() {
               />
               <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
                 <Upload className="h-3.5 w-3.5" />
-                导入 OPML
+                {t('importOpml')}
               </Button>
               <Button variant="outline" size="sm" onClick={handleOpmlExport}>
                 <Download className="h-3.5 w-3.5" />
-                导出 OPML
+                {t('exportOpml')}
               </Button>
               <Button variant="ghost" size="sm" onClick={resetRssSources}>
                 <RotateCcw className="h-3.5 w-3.5" />
-                恢复默认
+                {t('resetDefaults')}
               </Button>
             </div>
           </div>
@@ -372,7 +451,7 @@ export function SettingsClient() {
         <CardContent className="space-y-4">
           <div className="grid gap-2 sm:grid-cols-[180px_1fr_auto]">
             <Input
-              placeholder="源名称（可选）"
+              placeholder={t('rssNamePlaceholder')}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
             />
@@ -383,7 +462,7 @@ export function SettingsClient() {
             />
             <Button onClick={handleAddRss}>
               <Plus className="h-4 w-4" />
-              添加
+              {t('rssAddButton')}
             </Button>
           </div>
 
@@ -409,7 +488,7 @@ export function SettingsClient() {
                   <Switch
                     checked={source.enabled}
                     onCheckedChange={(checked) => toggleSource(source.id, checked)}
-                    aria-label={`启用 ${source.name}`}
+                    aria-label={`${t('enableSourcePrefix')} ${source.name}`}
                   />
                   <div className="min-w-0">
                     <div className="truncate text-sm font-medium">{source.name}</div>
@@ -425,7 +504,7 @@ export function SettingsClient() {
                     className="h-8 w-8"
                     disabled={index === 0}
                     onClick={() => moveSource(index, -1)}
-                    aria-label="上移"
+                    aria-label={t('moveUp')}
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
                   </Button>
@@ -435,7 +514,7 @@ export function SettingsClient() {
                     className="h-8 w-8"
                     disabled={index === rssSources.length - 1}
                     onClick={() => moveSource(index, 1)}
-                    aria-label="下移"
+                    aria-label={t('moveDown')}
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
                   </Button>
@@ -444,7 +523,7 @@ export function SettingsClient() {
                     size="icon"
                     className="h-8 w-8 text-[hsl(var(--destructive))]"
                     onClick={() => removeSource(source.id)}
-                    aria-label="删除"
+                    aria-label={t('remove')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -466,11 +545,9 @@ export function SettingsClient() {
                 ) : (
                   <CloudOff className="h-5 w-5 text-[hsl(var(--muted-foreground))]" />
                 )}
-                账号与云同步
+                {t('settingsCloudTitle')}
               </CardTitle>
-              <CardDescription>
-                {isConfigured ? t('cloudMode') : t('guestMode')}
-              </CardDescription>
+              <CardDescription>{isConfigured ? t('cloudMode') : t('guestMode')}</CardDescription>
             </div>
             <Badge variant={isConfigured ? 'default' : 'secondary'}>
               {isConfigured ? 'Firebase Auth + Firestore' : 'Local Only'}
@@ -480,15 +557,11 @@ export function SettingsClient() {
         <CardContent className="space-y-4">
           {!isConfigured ? (
             <p className="rounded-xl bg-[hsl(var(--muted)/0.7)] p-4 text-sm text-[hsl(var(--muted-foreground))]">
-              当前运行环境未注入 <code className="font-mono text-xs">NEXT_PUBLIC_FIREBASE_*</code>{' '}
-              配置。所有设置、RSS 订阅源与统计数据均安全保存在当前浏览器{' '}
-              <code className="font-mono text-xs">localStorage</code> 中，无需登录即可完整使用。
+              {t('settingsGuestBanner')}
             </p>
           ) : !user ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-[hsl(var(--muted-foreground))]">
-                使用 Google 账号登录后，设置、订阅源与每日统计将按需同步至你的专属 Firestore 文档。
-              </p>
+              <p className="text-sm text-[hsl(var(--muted-foreground))]">{t('settingsSignInHint')}</p>
               <Button onClick={() => void signInWithGoogle()}>
                 <LogIn className="h-4 w-4" />
                 {t('signInGoogle')}
@@ -503,7 +576,7 @@ export function SettingsClient() {
                     <AvatarFallback>{user.email?.[0]?.toUpperCase() || 'G'}</AvatarFallback>
                   </Avatar>
                   <div>
-                    <div className="font-medium">{user.displayName || 'Google 用户'}</div>
+                    <div className="font-medium">{user.displayName || t('googleUserFallback')}</div>
                     <div className="text-xs text-[hsl(var(--muted-foreground))]">{user.email}</div>
                   </div>
                 </div>
@@ -524,8 +597,10 @@ export function SettingsClient() {
                 </div>
               </div>
               <p className="text-xs text-[hsl(var(--muted-foreground))]">
-                {t('lastSync')}：
-                {lastSyncedAt ? new Date(lastSyncedAt).toLocaleString() : t('neverSynced')}
+                {t('lastSync')}:{' '}
+                {lastSyncedAt
+                  ? new Date(lastSyncedAt).toLocaleString(language === 'zh' ? 'zh-CN' : 'en-US')
+                  : t('neverSynced')}
               </p>
             </div>
           )}

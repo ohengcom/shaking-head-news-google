@@ -1,0 +1,17 @@
+{
+  "name": "Shaking Head News · 摇头新闻",
+  "short_name": "摇头新闻",
+  "description": "Read daily briefs, trending boards, AI/IT news, and RSS feeds with gentle posture-break tilt reminders.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0b8763",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

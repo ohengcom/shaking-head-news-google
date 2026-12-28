@@ -1,5 +1,6 @@
 {
   "firestore": {
+    "database": "shn-google-db",
     "rules": "firestore.rules"
   }
 }

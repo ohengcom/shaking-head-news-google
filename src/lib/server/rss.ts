@@ -6,9 +6,18 @@ export interface ParsedFeed {
   items: RssFeedItem[]
 }
 
+const BLOCK_HTML_TAG_REGEX =
+  /<\/?(?:address|article|aside|blockquote|body|br|caption|dd|details|div|dl|dt|figcaption|figure|footer|form|h[1-6]|head|header|hr|html|li|main|nav|ol|p|pre|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)(?:\s[^>]*)?\/?>/gi
+
+const INLINE_HTML_TAG_REGEX =
+  /<\/?(?:a|abbr|audio|b|bdi|bdo|button|cite|code|col|colgroup|data|del|dfn|em|font|i|iframe|img|input|ins|kbd|label|link|map|mark|meta|noscript|picture|q|rp|rt|ruby|s|samp|select|small|source|span|strong|sub|sup|svg|time|title|u|var|video|wbr)(?:\s[^>]*)?\/?>/gi
+
 export function decodeHtmlEntities(input: string): string {
-  const unescaped = input
+  const withoutCdata = input
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+
+  const unescaped = withoutCdata
     .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => {
       const code = Number.parseInt(hex, 16)
       return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ''
@@ -25,7 +34,10 @@ export function decodeHtmlEntities(input: string): string {
     .replace(/&amp;/g, '&')
 
   return unescaped
-    .replace(/<[^>]*>/g, '')
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(BLOCK_HTML_TAG_REGEX, ' ')
+    .replace(INLINE_HTML_TAG_REGEX, '')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -102,7 +114,11 @@ function truncateText(text: string, maxLength = 260): string {
   return `${text.slice(0, maxLength).trimEnd()}...`
 }
 
-export function parseFeedXml(xml: string, fallbackUrl = 'https://example.com', maxItems = 30): ParsedFeed {
+export function parseFeedXml(
+  xml: string,
+  fallbackUrl = 'https://example.com',
+  maxItems = 30
+): ParsedFeed {
   const parser = new XMLParser({
     ignoreAttributes: false,
     attributeNamePrefix: '@_',
@@ -124,7 +140,10 @@ export function parseFeedXml(xml: string, fallbackUrl = 'https://example.com', m
       if (!rawItem || typeof rawItem !== 'object') continue
       const record = rawItem as Record<string, unknown>
       const title = extractText(record.title)
-      const link = sanitizeFeedLink(extractText(record.link) || extractText(record.guid), fallbackUrl)
+      const link = sanitizeFeedLink(
+        extractText(record.link) || extractText(record.guid),
+        fallbackUrl
+      )
       if (!title || !link) continue
       const description = truncateText(
         extractText(record.description) || extractText(record['content:encoded'])
@@ -150,8 +169,12 @@ export function parseFeedXml(xml: string, fallbackUrl = 'https://example.com', m
       const title = extractText(record.title)
       const link = extractAtomLink(record.link, fallbackUrl)
       if (!title || !link) continue
-      const description = truncateText(extractText(record.summary) || extractText(record.content))
-      const pubDate = normalizeDateString(extractText(record.published) || extractText(record.updated))
+      const description = truncateText(
+        extractText(record.summary) || extractText(record.content)
+      )
+      const pubDate = normalizeDateString(
+        extractText(record.published) || extractText(record.updated)
+      )
       items.push({ title, link, description, pubDate })
       if (items.length >= maxItems) break
     }

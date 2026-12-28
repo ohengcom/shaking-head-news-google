@@ -23,6 +23,7 @@ NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=
 NEXT_PUBLIC_FIREBASE_APP_ID=
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
+NEXT_PUBLIC_FIREBASE_DATABASE_ID=shn-google-db
 ```
 
 以下为**仅服务端**可选环境变量（严禁添加 `NEXT_PUBLIC_` 前缀，仅在 Next.js 服务端聚合模块 `src/lib/server/aggregator.ts` 读取）：
@@ -30,6 +31,7 @@ NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
 ```bash
 SIXTY_S_WORKER_ENABLED=true
 SIXTY_S_WORKER_BASE_URL=https://60s.oheng.com/v3
+SIXTY_S_WORKER_API_KEY=
 ```
 
 默认开启并使用部署者自托管的 `60s` Worker 作为优先数据源（`60s`、`weibo`、`zhihu`、`baidu/hot`、`toutiao`、`douyin` 优先请求 Worker，AI-Bot 失败时先兜底 Worker `it-news` 再兜底 IT之家 RSS），任意请求失败/非 200/超时/空数据时自动回退公开直连源；`bili` 与 `quark` 维持直连主路径。设为 `SIXTY_S_WORKER_ENABLED=false` 可一键关闭 Worker 并完全直走公开源。

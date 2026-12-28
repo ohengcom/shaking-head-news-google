@@ -16,7 +16,19 @@ export const STORAGE_KEYS = {
   rssVersion: 'shn_google_rss_meta_v1',
   stats: 'shn_google_daily_stats_v1',
   lastSync: 'shn_google_last_sync_v1',
+  lastSyncUid: 'shn_google_last_uid_v1',
+  localPrefs: 'shn_google_local_prefs_v1',
 } as const
+
+export interface LocalOnlyPrefs {
+  dailyGoal: number
+  reminderEnabled: boolean
+}
+
+export const DEFAULT_LOCAL_PREFS: LocalOnlyPrefs = {
+  dailyGoal: 20,
+  reminderEnabled: false,
+}
 
 export interface RssSourcesEnvelope {
   sources: RssSource[]
@@ -169,6 +181,61 @@ export function saveLastSyncTime(timestamp: number): void {
   if (!storage) return
   try {
     storage.setItem(STORAGE_KEYS.lastSync, String(timestamp))
+  } catch {
+    // Ignore.
+  }
+}
+
+export function loadLastSyncUid(): string | null {
+  const storage = getLocalStorage()
+  if (!storage) return null
+  try {
+    const raw = storage.getItem(STORAGE_KEYS.lastSyncUid)?.trim()
+    return raw || null
+  } catch {
+    return null
+  }
+}
+
+export function saveLastSyncUid(uid: string | null): void {
+  const storage = getLocalStorage()
+  if (!storage) return
+  try {
+    if (uid) {
+      storage.setItem(STORAGE_KEYS.lastSyncUid, uid)
+    } else {
+      storage.removeItem(STORAGE_KEYS.lastSyncUid)
+    }
+  } catch {
+    // Ignore.
+  }
+}
+
+export function loadLocalOnlyPrefs(): LocalOnlyPrefs {
+  const storage = getLocalStorage()
+  if (!storage) return { ...DEFAULT_LOCAL_PREFS }
+  try {
+    const raw = storage.getItem(STORAGE_KEYS.localPrefs)
+    if (!raw) return { ...DEFAULT_LOCAL_PREFS }
+    const parsed = JSON.parse(raw) as Partial<LocalOnlyPrefs>
+    const goal =
+      typeof parsed.dailyGoal === 'number' && Number.isFinite(parsed.dailyGoal)
+        ? Math.min(200, Math.max(5, Math.round(parsed.dailyGoal)))
+        : DEFAULT_LOCAL_PREFS.dailyGoal
+    return {
+      dailyGoal: goal,
+      reminderEnabled: Boolean(parsed.reminderEnabled),
+    }
+  } catch {
+    return { ...DEFAULT_LOCAL_PREFS }
+  }
+}
+
+export function saveLocalOnlyPrefs(prefs: LocalOnlyPrefs): void {
+  const storage = getLocalStorage()
+  if (!storage) return
+  try {
+    storage.setItem(STORAGE_KEYS.localPrefs, JSON.stringify(prefs))
   } catch {
     // Ignore.
   }

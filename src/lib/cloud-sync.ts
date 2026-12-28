@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, type Firestore } from 'firebase/firestore'
+import { doc, getDoc, setDoc, writeBatch, type Firestore } from 'firebase/firestore'
 import {
   AppSettingsSchema,
   DailyStatsSchema,
@@ -14,6 +14,13 @@ export interface CloudSnapshot {
   settings: AppSettings | null
   rss: RssSourcesEnvelope | null
   todayStats: DailyStats | null
+  statsByDate: Record<string, DailyStats>
+}
+
+export interface PendingCloudChanges {
+  settings?: AppSettings
+  rss?: RssSourcesEnvelope
+  dailyStats?: DailyStats
 }
 
 function settingsDocRef(db: Firestore, uid: string) {
@@ -37,13 +44,19 @@ export function shouldAdoptRemote(localUpdatedAt: number, remoteUpdatedAt: numbe
 export async function pullCloudSnapshot(
   db: Firestore,
   uid: string,
-  todayDateKey: string
+  todayDateKey: string,
+  recentDateKeys: string[] = [todayDateKey]
 ): Promise<CloudSnapshot> {
-  // On-demand getDoc reads only (no persistent listeners) to protect Starter Tier shared quota.
-  const [settingsSnap, rssSnap, statsSnap] = await Promise.all([
+  const uniqueDates = Array.from(new Set([...recentDateKeys, todayDateKey])).filter((d) =>
+    /^\d{4}-\d{2}-\d{2}$/.test(d)
+  )
+
+  // On-demand getDoc reads only (no persistent onSnapshot listeners, no list queries)
+  // to stay strictly compatible with firestore.rules and protect Starter Tier shared quota.
+  const [settingsSnap, rssSnap, ...statsSnaps] = await Promise.all([
     getDoc(settingsDocRef(db, uid)),
     getDoc(rssDocRef(db, uid)),
-    getDoc(dailyStatsDocRef(db, uid, todayDateKey)),
+    ...uniqueDates.map((dateKey) => getDoc(dailyStatsDocRef(db, uid, dateKey))),
   ])
 
   let settings: AppSettings | null = null
@@ -69,13 +82,59 @@ export async function pullCloudSnapshot(
     }
   }
 
-  let todayStats: DailyStats | null = null
-  if (statsSnap.exists()) {
-    const checked = DailyStatsSchema.safeParse(statsSnap.data())
-    if (checked.success) todayStats = checked.data
+  const statsByDate: Record<string, DailyStats> = {}
+  for (let i = 0; i < uniqueDates.length; i += 1) {
+    const snap = statsSnaps[i]
+    if (!snap || !snap.exists()) continue
+    const checked = DailyStatsSchema.safeParse(snap.data())
+    if (checked.success) {
+      statsByDate[checked.data.date] = checked.data
+    }
   }
 
-  return { settings, rss, todayStats }
+  const todayStats = statsByDate[todayDateKey] ?? null
+
+  return { settings, rss, todayStats, statsByDate }
+}
+
+/**
+ * Commit multiple pending document updates in a single Firestore writeBatch so
+ * debounced changes to settings, RSS sources, and daily stats never overwrite
+ * or cancel one another.
+ */
+export async function commitCloudChanges(
+  db: Firestore,
+  uid: string,
+  changes: PendingCloudChanges
+): Promise<void> {
+  const hasAny = Boolean(changes.settings || changes.rss || changes.dailyStats)
+  if (!hasAny) return
+
+  const batch = writeBatch(db)
+
+  if (changes.settings) {
+    batch.set(settingsDocRef(db, uid), changes.settings, { merge: true })
+  }
+
+  if (changes.rss) {
+    batch.set(
+      rssDocRef(db, uid),
+      {
+        sources: changes.rss.sources.slice(0, MAX_RSS_SOURCES),
+        version: changes.rss.version,
+        updatedAt: changes.rss.updatedAt,
+      },
+      { merge: true }
+    )
+  }
+
+  if (changes.dailyStats) {
+    batch.set(dailyStatsDocRef(db, uid, changes.dailyStats.date), changes.dailyStats, {
+      merge: true,
+    })
+  }
+
+  await batch.commit()
 }
 
 export async function pushSettingsToCloud(

@@ -42,6 +42,14 @@ describe('SSRF protection', () => {
     await expect(validateSafeHttpsUrl('http://example.com/rss.xml')).rejects.toThrow(SsrfError)
   })
 
+  it('rejects non-standard HTTPS ports to prevent port scanning', async () => {
+    vi.spyOn(dns.promises, 'lookup').mockResolvedValue([
+      { address: '93.184.216.34', family: 4 },
+    ] as never)
+
+    await expect(validateSafeHttpsUrl('https://example.com:8443/rss.xml')).rejects.toThrow(SsrfError)
+  })
+
   it('allows https URL when DNS resolves exclusively to public IP', async () => {
     vi.spyOn(dns.promises, 'lookup').mockResolvedValue([
       { address: '93.184.216.34', family: 4 },
@@ -86,6 +94,40 @@ describe('SSRF protection', () => {
     )
 
     await expect(safeFetchRssXml('https://public.example.com/big.xml')).rejects.toThrow(SsrfError)
+  })
+
+  it('decodes GBK/GB18030 XML feeds declared in XML prolog', async () => {
+    vi.spyOn(dns.promises, 'lookup').mockResolvedValue([
+      { address: '93.184.216.34', family: 4 },
+    ] as never)
+
+    const enc = new TextEncoder()
+    const prefix = enc.encode('<?xml version="1.0" encoding="gbk"?><rss version="2.0"><channel><title>')
+    const gbkTitle = new Uint8Array([0xd6, 0xd0, 0xce, 0xc4]) // 中文
+    const mid = enc.encode('</title><item><title>')
+    const gbkItem = new Uint8Array([0xb2, 0xe2, 0xca, 0xd4]) // 测试
+    const suffix = enc.encode('</title><link>https://example.com/gbk</link></item></channel></rss>')
+
+    const payload = new Uint8Array(
+      prefix.length + gbkTitle.length + mid.length + gbkItem.length + suffix.length
+    )
+    let offset = 0
+    for (const part of [prefix, gbkTitle, mid, gbkItem, suffix]) {
+      payload.set(part, offset)
+      offset += part.length
+    }
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(payload, {
+        status: 200,
+        headers: { 'content-type': 'application/xml' },
+      })
+    )
+
+    const { xml } = await safeFetchRssXml('https://public.example.com/gbk.xml')
+    const parsed = parseFeedXml(xml, 'https://public.example.com/gbk.xml')
+    expect(parsed.feedTitle).toBe('中文')
+    expect(parsed.items[0]?.title).toBe('测试')
   })
 })
 
@@ -133,5 +175,24 @@ describe('RSS / Atom XML parsing', () => {
     expect(parsed.items[0].link).toBe('https://example.com/entries/hello')
     expect(parsed.items[0].description).toBe('Clean summary text')
     expect(parsed.items[0].pubDate).toBe('2026-12-27')
+  })
+
+  it('preserves code angle brackets like Array<string> while stripping HTML tags', () => {
+    const rss = `<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0">
+      <channel>
+        <title>Dev Feed</title>
+        <item>
+          <title>TypeScript Array&lt;string&gt; &amp; a &lt; b &gt; c</title>
+          <link>https://example.com/ts</link>
+          <description>&lt;p&gt;Use &lt;code&gt;Map&lt;K, V&gt;&lt;/code&gt; safely.&lt;/p&gt;</description>
+          <pubDate>Mon, 28 Dec 2026 02:00:00 GMT</pubDate>
+        </item>
+      </channel>
+    </rss>`
+
+    const parsed = parseFeedXml(rss, 'https://example.com/rss')
+    expect(parsed.items[0].title).toBe('TypeScript Array<string> & a < b > c')
+    expect(parsed.items[0].description).toBe('Use Map<K, V> safely.')
   })
 })

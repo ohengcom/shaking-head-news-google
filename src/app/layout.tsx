@@ -18,10 +18,19 @@ import { AppShell } from '@/components/app-shell'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://shn-news.cloud.run'),
   title: 'Shaking Head News · 摇头新闻',
   description: '边看新闻，边用轻微页面旋转打断固定阅读姿势（非医疗工具 · Google Cloud 版）',
+  manifest: '/manifest.webmanifest',
   icons: {
     icon: '/icon.svg',
+  },
+  openGraph: {
+    type: 'website',
+    url: 'https://shn-news.cloud.run',
+    title: 'Shaking Head News · 摇头新闻',
+    description: '边看每日简报、热榜、AI/IT 资讯与个人 RSS，边用轻微页面旋转提醒打断久坐姿势。',
+    siteName: 'Shaking Head News',
   },
 }
 

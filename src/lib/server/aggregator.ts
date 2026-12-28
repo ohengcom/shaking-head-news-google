@@ -15,8 +15,10 @@ import type {
   HomeSourceError,
   HotBoardItem,
   HotBoardKey,
+  RssFeedResponse,
 } from '@/types/news'
 import { decodeHtmlEntities, parseFeedXml } from '@/lib/server/rss'
+import { safeFetchRssXml } from '@/lib/server/ssrf'
 
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36'
@@ -24,10 +26,12 @@ const USER_AGENT =
 const DEFAULT_SIXTY_S_WORKER_BASE_URL = 'https://60s.oheng.com/v3'
 const WORKER_TIMEOUT_MS = 5_000
 const UPSTREAM_TIMEOUT_MS = 6_000
-const MAX_CACHE_ENTRIES = 64
+const MAX_CACHE_ENTRIES = 96
+const STALE_GRACE_MS = 60 * 60 * 1000
 const BOARD_TTL_MS = 5 * 60 * 1000
 const AI_NEWS_TTL_MS = 10 * 60 * 1000
 const DAILY_60S_TTL_MS = 20 * 60 * 1000
+const RSS_FEED_TTL_MS = 5 * 60 * 1000
 
 const WORKER_BOARD_PATHS: Partial<Record<HotBoardKey, string>> = {
   weibo: '/weibo',
@@ -35,6 +39,7 @@ const WORKER_BOARD_PATHS: Partial<Record<HotBoardKey, string>> = {
   baidu: '/baidu/hot',
   toutiao: '/toutiao',
   douyin: '/douyin',
+  history: '/history',
 }
 
 function isSixtySWorkerEnabled(): boolean {
@@ -47,12 +52,18 @@ function getSixtySWorkerBaseUrl(): string {
   return raw.replace(/\/+$/, '')
 }
 
+function getSixtySWorkerApiKey(): string | undefined {
+  const raw = process.env.SIXTY_S_WORKER_API_KEY?.trim()
+  return raw || undefined
+}
+
 function getWorkerCacheScope(): string {
   return isSixtySWorkerEnabled() ? `worker:${getSixtySWorkerBaseUrl()}` : 'direct'
 }
 
 interface CacheEntry {
   expiresAt: number
+  staleUntil: number
   value: unknown
 }
 
@@ -124,7 +135,7 @@ export function getShanghaiDateParts(offsetDays = 0): {
 
 function pruneExpiredCacheEntries(now: number): void {
   for (const [key, entry] of memoryCache.entries()) {
-    if (now >= entry.expiresAt) {
+    if (now >= entry.staleUntil) {
       memoryCache.delete(key)
     }
   }
@@ -134,13 +145,27 @@ function readCache<T>(key: string): T | null {
   const now = Date.now()
   const entry = memoryCache.get(key)
   if (!entry) return null
-  if (now >= entry.expiresAt) {
+  if (now >= entry.staleUntil) {
     memoryCache.delete(key)
+    return null
+  }
+  if (now >= entry.expiresAt) {
     return null
   }
   // Refresh LRU order.
   memoryCache.delete(key)
   memoryCache.set(key, entry)
+  return entry.value as T
+}
+
+function readStaleCache<T>(key: string): T | null {
+  const now = Date.now()
+  const entry = memoryCache.get(key)
+  if (!entry) return null
+  if (now >= entry.staleUntil) {
+    memoryCache.delete(key)
+    return null
+  }
   return entry.value as T
 }
 
@@ -155,7 +180,11 @@ function writeCache(key: string, value: unknown, ttlMs: number): void {
     if (oldestKey === undefined) break
     memoryCache.delete(oldestKey)
   }
-  memoryCache.set(key, { expiresAt: now + ttlMs, value })
+  memoryCache.set(key, {
+    expiresAt: now + ttlMs,
+    staleUntil: now + ttlMs + STALE_GRACE_MS,
+    value,
+  })
 }
 
 export function clearAggregatorCache(): void {
@@ -171,6 +200,7 @@ function isNonEmpty(value: unknown): boolean {
   if (Array.isArray(value)) return value.length > 0
   if (isRecord(value)) {
     if (Array.isArray(value.news)) return value.news.length > 0
+    if (Array.isArray(value.items)) return value.items.length > 0
     return Object.keys(value).length > 0
   }
   return false
@@ -187,25 +217,32 @@ async function resolveCached<T>(
     if (cached !== null) return cached
   }
 
-  const pendingKey = forceRefresh ? `${cacheKey}:refresh` : cacheKey
-  const existing = inFlight.get(pendingKey)
+  const existing = inFlight.get(cacheKey)
   if (existing) {
     return existing as Promise<T>
   }
 
   const promise = (async () => {
-    const value = await loader()
-    if (isNonEmpty(value)) {
-      writeCache(cacheKey, value, ttlMs)
+    try {
+      const value = await loader()
+      if (isNonEmpty(value)) {
+        writeCache(cacheKey, value, ttlMs)
+      }
+      return value
+    } catch (error) {
+      const stale = readStaleCache<T>(cacheKey)
+      if (stale !== null) {
+        return stale
+      }
+      throw error
     }
-    return value
   })()
 
-  inFlight.set(pendingKey, promise)
+  inFlight.set(cacheKey, promise)
   try {
     return await promise
   } finally {
-    inFlight.delete(pendingKey)
+    inFlight.delete(cacheKey)
   }
 }
 
@@ -224,6 +261,7 @@ async function fetchUpstream(
   })
 
   if (!response.ok) {
+    await response.body?.cancel().catch(() => {})
     throw new Error(`Upstream ${new URL(url).hostname} returned HTTP ${response.status}`)
   }
 
@@ -251,11 +289,12 @@ async function fetchUpstreamText(
 async function fetchWorkerJson(endpointPath: string): Promise<unknown> {
   const baseUrl = getSixtySWorkerBaseUrl()
   const normalizedPath = endpointPath.startsWith('/') ? endpointPath : `/${endpointPath}`
-  return fetchUpstreamJson(
-    `${baseUrl}${normalizedPath}`,
-    { Accept: 'application/json' },
-    WORKER_TIMEOUT_MS
-  )
+  const apiKey = getSixtySWorkerApiKey()
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (apiKey) {
+    headers['X-60s-Api-Key'] = apiKey
+  }
+  return fetchUpstreamJson(`${baseUrl}${normalizedPath}`, headers, WORKER_TIMEOUT_MS)
 }
 
 async function fetchDaily60sFromWorker(): Promise<Daily60sPayload | null> {
@@ -341,11 +380,38 @@ export async function fetchDaily60sRaw(): Promise<Daily60sPayload> {
   return fetchDaily60sFromStaticMirrors()
 }
 
-function normalizeAiBotDate(dateText: string, fallbackIso: string): string {
+export function normalizeAiBotDate(dateText: string, fallbackIso: string): string {
   const match = dateText.match(/(\d+)月(\d+)[日·]?/)
   if (!match) return fallbackIso
-  const year = fallbackIso.slice(0, 4) || getShanghaiDateParts(0).year
-  return `${year}-${match[1].padStart(2, '0')}-${match[2].padStart(2, '0')}`
+
+  const parsedMonth = Number.parseInt(match[1], 10)
+  const parsedDay = Number.parseInt(match[2], 10)
+  if (!Number.isFinite(parsedMonth) || parsedMonth < 1 || parsedMonth > 12) return fallbackIso
+  if (!Number.isFinite(parsedDay) || parsedDay < 1 || parsedDay > 31) return fallbackIso
+
+  const fallbackMatch = fallbackIso.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  const refParts = fallbackMatch
+    ? {
+        year: Number.parseInt(fallbackMatch[1], 10),
+        month: Number.parseInt(fallbackMatch[2], 10),
+      }
+    : (() => {
+        const now = getShanghaiDateParts(0)
+        return {
+          year: Number.parseInt(now.year, 10),
+          month: Number.parseInt(now.month, 10),
+        }
+      })()
+
+  // Handle New Year boundary: e.g. on 2027-01-01, "12月31日" belongs to 2026-12-31.
+  let year = refParts.year
+  if (parsedMonth - refParts.month >= 6) {
+    year -= 1
+  } else if (refParts.month - parsedMonth >= 6) {
+    year += 1
+  }
+
+  return `${year}-${String(parsedMonth).padStart(2, '0')}-${String(parsedDay).padStart(2, '0')}`
 }
 
 export function parseAiBotHtml(html: string): AiNewsItem[] {
@@ -709,6 +775,34 @@ async function fetchQuark(): Promise<HotBoardItem[]> {
     .filter((item): item is HotBoardItem => item !== null)
 }
 
+async function fetchHistory(): Promise<HotBoardItem[]> {
+  const today = getShanghaiDateParts(0)
+  const monthKey = today.month
+  const dayKey = `${today.month}${today.day}`
+  const body = await fetchUpstreamJson(
+    `https://baike.baidu.com/cms/home/eventsOnHistory/${monthKey}.json`
+  )
+  const monthBucket = isRecord(body) && isRecord(body[monthKey]) ? body[monthKey] : null
+  const list = monthBucket && Array.isArray(monthBucket[dayKey]) ? monthBucket[dayKey] : []
+
+  return list
+    .map((entry): HotBoardItem | null => {
+      if (!isRecord(entry)) return null
+      const title = decodeHtmlEntities(asString(entry.title))
+      const url = normalizeHttpsUrl(entry.link)
+      if (!title || !url) return null
+      const year = asString(entry.year).trim()
+      return {
+        title,
+        description: decodeHtmlEntities(asString(entry.desc)),
+        hot: year ? `${year}年` : undefined,
+        url,
+      }
+    })
+    .filter((item): item is HotBoardItem => item !== null)
+    .slice(0, 30)
+}
+
 const BOARD_FETCHERS: Record<HotBoardKey, () => Promise<HotBoardItem[]>> = {
   weibo: fetchWeibo,
   bili: fetchBili,
@@ -717,12 +811,21 @@ const BOARD_FETCHERS: Record<HotBoardKey, () => Promise<HotBoardItem[]>> = {
   douyin: fetchDouyin,
   toutiao: fetchToutiao,
   quark: fetchQuark,
+  history: fetchHistory,
 }
 
 function mapWorkerHotBoardItems(body: unknown): HotBoardItem[] {
-  if (!Array.isArray(body)) return []
+  const rawList = Array.isArray(body)
+    ? body
+    : isRecord(body) && Array.isArray(body.items)
+      ? body.items
+      : isRecord(body) && isRecord(body.data) && Array.isArray(body.data.items)
+        ? body.data.items
+        : isRecord(body) && Array.isArray(body.data)
+          ? body.data
+          : []
 
-  return body
+  return rawList
     .map((entry): HotBoardItem | null => {
       if (!isRecord(entry)) return null
       const title = decodeHtmlEntities(asString(entry.title))
@@ -737,8 +840,10 @@ function mapWorkerHotBoardItems(body: unknown): HotBoardItem[] {
             ? Number(rawHotValue)
             : Number.NaN
       const hasHotValue = Number.isFinite(parsedHotValue) && parsedHotValue > 0
+      const yearText = asString(entry.year).trim()
       const hotText =
-        asString(entry.hot).trim() || (hasHotValue ? formatHotScore(parsedHotValue) : '')
+        asString(entry.hot).trim() ||
+        (hasHotValue ? formatHotScore(parsedHotValue) : yearText ? `${yearText}年` : '')
       const description = decodeHtmlEntities(asString(entry.description))
       const cover = normalizeHttpsUrl(entry.cover)
       const id = asString(entry.id).trim()
@@ -758,7 +863,8 @@ async function fetchHotBoardWithFallback(key: HotBoardKey): Promise<HotBoardItem
   const workerPath = WORKER_BOARD_PATHS[key]
   if (workerPath && isSixtySWorkerEnabled()) {
     try {
-      const body = await fetchWorkerJson(`${workerPath}?limit=30`)
+      const endpoint = key === 'history' ? workerPath : `${workerPath}?limit=30`
+      const body = await fetchWorkerJson(endpoint)
       const items = mapWorkerHotBoardItems(body)
       if (items.length > 0) {
         return items
@@ -794,6 +900,87 @@ export async function getHotBoard(key: HotBoardKey, refresh = false): Promise<Ho
     ? `board:${key}:${getWorkerCacheScope()}`
     : `board:${key}`
   return resolveCached(cacheKey, BOARD_TTL_MS, refresh, () => fetchHotBoardWithFallback(key))
+}
+
+export async function getCachedRssFeed(
+  rawUrl: string,
+  options: { refresh?: boolean; maxItems?: number } = {}
+): Promise<RssFeedResponse> {
+  const normalizedKey = `rss:${rawUrl.trim().replace(/\/+$/, '').toLowerCase()}`
+  const maxItems = options.maxItems ?? 30
+  if (!options.refresh) {
+    const cached = readCache<RssFeedResponse>(normalizedKey)
+    if (cached) {
+      return { ...cached, cached: true }
+    }
+  }
+
+  return resolveCached(normalizedKey, RSS_FEED_TTL_MS, Boolean(options.refresh), async () => {
+    const { finalUrl, xml } = await safeFetchRssXml(rawUrl)
+    const feed = parseFeedXml(xml, finalUrl, maxItems)
+    return {
+      ok: true as const,
+      feedTitle: feed.feedTitle,
+      feedUrl: finalUrl,
+      items: feed.items,
+      cached: false,
+    }
+  })
+}
+
+export async function fetchAggregatedRssFeeds(
+  sources: Array<{ name?: string; url: string }>,
+  options: { refresh?: boolean; maxSources?: number; concurrency?: number; maxItemsPerFeed?: number } = {}
+): Promise<RssFeedResponse> {
+  const maxSources = Math.min(options.maxSources ?? 10, 10)
+  const concurrency = Math.min(options.concurrency ?? 4, 4)
+  const maxItemsPerFeed = options.maxItemsPerFeed ?? 15
+
+  const uniqueSources: Array<{ name?: string; url: string }> = []
+  const seen = new Set<string>()
+  for (const src of sources) {
+    const key = src.url.trim().replace(/\/+$/, '').toLowerCase()
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    uniqueSources.push(src)
+    if (uniqueSources.length >= maxSources) break
+  }
+
+  const allItems: RssFeedResponse['items'] = []
+  let cursor = 0
+
+  async function worker() {
+    while (cursor < uniqueSources.length) {
+      const idx = cursor
+      cursor += 1
+      const current = uniqueSources[idx]
+      if (!current) return
+      try {
+        const feed = await getCachedRssFeed(current.url, {
+          refresh: options.refresh,
+          maxItems: maxItemsPerFeed,
+        })
+        const label = current.name?.trim() || feed.feedTitle
+        for (const item of feed.items.slice(0, maxItemsPerFeed)) {
+          allItems.push({ ...item, sourceName: label })
+        }
+      } catch {
+        // Isolate per-source failures so one dead feed never breaks the timeline.
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, uniqueSources.length) }, () => worker()))
+
+  allItems.sort((a, b) => (b.pubDate || '').localeCompare(a.pubDate || ''))
+
+  return {
+    ok: true,
+    feedTitle: 'All Feeds',
+    feedUrl: 'aggregated://rss',
+    items: allItems.slice(0, 120),
+    cached: false,
+  }
 }
 
 function errorMessage(reason: unknown): string {

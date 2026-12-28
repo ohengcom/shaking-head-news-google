@@ -6,11 +6,13 @@ import {
   getHomeData,
   getHotBoard,
   getShanghaiDateParts,
+  normalizeAiBotDate,
 } from '@/lib/server/aggregator'
 
 describe('aggregator', () => {
   const originalWorkerEnabled = process.env.SIXTY_S_WORKER_ENABLED
   const originalWorkerBaseUrl = process.env.SIXTY_S_WORKER_BASE_URL
+  const originalWorkerApiKey = process.env.SIXTY_S_WORKER_API_KEY
 
   const restoreWorkerEnv = () => {
     if (originalWorkerEnabled === undefined) {
@@ -22,6 +24,11 @@ describe('aggregator', () => {
       delete process.env.SIXTY_S_WORKER_BASE_URL
     } else {
       process.env.SIXTY_S_WORKER_BASE_URL = originalWorkerBaseUrl
+    }
+    if (originalWorkerApiKey === undefined) {
+      delete process.env.SIXTY_S_WORKER_API_KEY
+    } else {
+      process.env.SIXTY_S_WORKER_API_KEY = originalWorkerApiKey
     }
   }
 
@@ -401,6 +408,75 @@ describe('aggregator', () => {
       expect(aiNews.provider).toBe('ithome')
       expect(aiNews.news[0]?.source).toBe('IT之家')
       expect(aiNews.news[0]?.title).toBe('RSS 兜底新闻')
+    })
+
+    it('sends optional X-60s-Api-Key header when SIXTY_S_WORKER_API_KEY is configured', async () => {
+      process.env.SIXTY_S_WORKER_API_KEY = 'secret-waf-token'
+      let capturedKey: string | null = null
+
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        const headers = new Headers(init?.headers)
+        capturedKey = headers.get('x-60s-api-key')
+        if (url.split('?')[0] === 'https://60s.oheng.com/v3/history') {
+          return new Response(
+            JSON.stringify({
+              items: [
+                {
+                  title: '历史上的今天测试事件',
+                  year: '1999',
+                  url: 'https://baike.baidu.com/item/test',
+                  description: '历史简介',
+                },
+              ],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          )
+        }
+        return new Response('Not Found', { status: 404 })
+      })
+
+      const history = await getHotBoard('history', true)
+      expect(capturedKey).toBe('secret-waf-token')
+      expect(history).toEqual([
+        {
+          title: '历史上的今天测试事件',
+          url: 'https://baike.baidu.com/item/test',
+          hot: '1999年',
+          description: '历史简介',
+        },
+      ])
+    })
+
+    it('resolves New Year boundary dates accurately in normalizeAiBotDate', () => {
+      expect(normalizeAiBotDate('12月31日', '2027-01-01')).toBe('2026-12-31')
+      expect(normalizeAiBotDate('1月1日', '2027-01-01')).toBe('2027-01-01')
+      expect(normalizeAiBotDate('1月2日', '2026-12-31')).toBe('2027-01-02')
+      expect(normalizeAiBotDate('12月28日', '2026-12-28')).toBe('2026-12-28')
+    })
+
+    it('serves stale cached board data on transient upstream outage', async () => {
+      let attempt = 0
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        if (url.split('?')[0] === 'https://60s.oheng.com/v3/weibo') {
+          attempt += 1
+          if (attempt === 1) {
+            return new Response(
+              JSON.stringify([{ title: '首轮缓存热搜', url: 'https://s.weibo.com/weibo?q=1' }]),
+              { status: 200, headers: { 'content-type': 'application/json' } }
+            )
+          }
+          return new Response('Upstream Error', { status: 502 })
+        }
+        return new Response('Upstream Error', { status: 502 })
+      })
+
+      const first = await getHotBoard('weibo', true)
+      expect(first[0]?.title).toBe('首轮缓存热搜')
+
+      const second = await getHotBoard('weibo', true)
+      expect(second[0]?.title).toBe('首轮缓存热搜')
     })
   })
 })

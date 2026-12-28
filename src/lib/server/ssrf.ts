@@ -183,6 +183,10 @@ export async function validateSafeHttpsUrl(rawUrl: string): Promise<URL> {
     throw new SsrfError('仅允许 HTTPS 协议的订阅地址', 400)
   }
 
+  if (parsed.port && parsed.port !== '443') {
+    throw new SsrfError('仅允许标准 HTTPS 端口（443）', 400)
+  }
+
   if (parsed.username || parsed.password) {
     throw new SsrfError('不允许包含账号凭据的订阅地址', 400)
   }
@@ -230,7 +234,39 @@ function isAllowedFeedContentType(contentType: string | null): boolean {
   )
 }
 
+function detectXmlCharset(bytes: Uint8Array, contentType: string | null): string {
+  const ctMatch = contentType?.match(/charset\s*=\s*["']?([a-zA-Z0-9._-]+)["']?/i)
+  if (ctMatch?.[1]) {
+    return ctMatch[1].trim().toLowerCase()
+  }
+
+  const headLen = Math.min(bytes.byteLength, 256)
+  let asciiHead = ''
+  for (let i = 0; i < headLen; i += 1) {
+    asciiHead += String.fromCharCode(bytes[i] ?? 0)
+  }
+  const xmlMatch = asciiHead.match(/<\?xml[^>]*encoding\s*=\s*["']([a-zA-Z0-9._-]+)["']/i)
+  if (xmlMatch?.[1]) {
+    return xmlMatch[1].trim().toLowerCase()
+  }
+
+  return 'utf-8'
+}
+
+function decodeFeedBytes(bytes: Uint8Array, contentType: string | null): string {
+  const charset = detectXmlCharset(bytes, contentType)
+  const normalized =
+    charset === 'gb2312' || charset === 'gbk' || charset === 'gb_2312-80' ? 'gb18030' : charset
+
+  try {
+    return new TextDecoder(normalized, { fatal: false }).decode(bytes)
+  } catch {
+    return new TextDecoder('utf-8', { fatal: false }).decode(bytes)
+  }
+}
+
 async function readBodyWithLimit(response: Response, maxBytes: number): Promise<string> {
+  const contentType = response.headers.get('content-type')
   const declaredLength = Number(response.headers.get('content-length') || '')
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
     await response.body?.cancel().catch(() => {})
@@ -238,11 +274,11 @@ async function readBodyWithLimit(response: Response, maxBytes: number): Promise<
   }
 
   if (!response.body) {
-    const text = await response.text()
-    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+    const buf = new Uint8Array(await response.arrayBuffer())
+    if (buf.byteLength > maxBytes) {
       throw new SsrfError('订阅响应体超过 1 MiB 限制', 413)
     }
-    return text
+    return decodeFeedBytes(buf, contentType)
   }
 
   const reader = response.body.getReader()
@@ -272,7 +308,7 @@ async function readBodyWithLimit(response: Response, maxBytes: number): Promise<
     offset += chunk.byteLength
   }
 
-  return new TextDecoder('utf-8', { fatal: false }).decode(merged)
+  return decodeFeedBytes(merged, contentType)
 }
 
 export async function safeFetchRssXml(rawUrl: string): Promise<{
@@ -294,6 +330,7 @@ export async function safeFetchRssXml(rawUrl: string): Promise<{
 
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get('location')
+      await response.body?.cancel().catch(() => {})
       if (!location) {
         throw new SsrfError('重定向响应缺少目标地址', 502)
       }
@@ -306,6 +343,7 @@ export async function safeFetchRssXml(rawUrl: string): Promise<{
     }
 
     if (!response.ok) {
+      await response.body?.cancel().catch(() => {})
       throw new SsrfError(`订阅源返回 HTTP ${response.status}`, 502)
     }
 

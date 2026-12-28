@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   AlertCircle,
@@ -8,6 +8,7 @@ import {
   Cpu,
   ExternalLink,
   Flame,
+  Layers,
   Newspaper,
   RefreshCw,
   Rss,
@@ -30,6 +31,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+
+const ALL_FEEDS_ID = '__all__'
 
 function FeedSkeleton() {
   return (
@@ -59,12 +62,16 @@ function PartialErrorBanner({ message, onRetry }: { message: string; onRetry: ()
   )
 }
 
-export function HomeClient() {
+export function HomeClient({
+  initialHomeData = null,
+}: {
+  initialHomeData?: HomeApiResponse | null
+}) {
   const { t, language } = useI18n()
   const { rssSources, setRssSources } = useAppSettings()
 
-  const [homeData, setHomeData] = useState<HomeApiResponse | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [homeData, setHomeData] = useState<HomeApiResponse | null>(initialHomeData)
+  const [loading, setLoading] = useState(!initialHomeData)
   const [refreshing, setRefreshing] = useState(false)
   const [homeError, setHomeError] = useState<string | null>(null)
 
@@ -78,6 +85,9 @@ export function HomeClient() {
   const [rssLoading, setRssLoading] = useState(false)
   const [rssError, setRssError] = useState<string | null>(null)
 
+  const rssAbortRef = useRef<AbortController | null>(null)
+  const rssSeqRef = useRef(0)
+
   const loadHome = useCallback(async (forceRefresh = false) => {
     if (forceRefresh) {
       setRefreshing(true)
@@ -90,10 +100,16 @@ export function HomeClient() {
         cache: 'no-store',
       })
       if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`)
+        const errBody = (await res.json().catch(() => null)) as { error?: string } | null
+        throw new Error(errBody?.error || `HTTP ${res.status}`)
       }
       const data = (await res.json()) as HomeApiResponse
       setHomeData(data)
+      if (forceRefresh) {
+        // Clear cached extra boards so refreshed home boards are never masked by stale entries.
+        setExtraBoards({})
+        setBoardErrors({})
+      }
     } catch (error: unknown) {
       setHomeError(error instanceof Error ? error.message : '加载首页数据失败')
     } finally {
@@ -103,8 +119,16 @@ export function HomeClient() {
   }, [])
 
   useEffect(() => {
-    void loadHome(false)
-  }, [loadHome])
+    if (!initialHomeData) {
+      void loadHome(false)
+    }
+  }, [initialHomeData, loadHome])
+
+  useEffect(() => {
+    return () => {
+      rssAbortRef.current?.abort()
+    }
+  }, [])
 
   const loadBoard = useCallback(
     async (key: HotBoardKey, forceRefresh = false) => {
@@ -122,23 +146,25 @@ export function HomeClient() {
       setBoardLoading((prev) => ({ ...prev, [key]: true }))
       setBoardErrors((prev) => ({ ...prev, [key]: undefined }))
       try {
-        const res = await fetch(
-          `/api/board/${key}${forceRefresh ? '?refresh=1' : ''}`,
-          { cache: 'no-store' }
-        )
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const res = await fetch(`/api/board/${key}${forceRefresh ? '?refresh=1' : ''}`, {
+          cache: 'no-store',
+        })
+        if (!res.ok) {
+          const errBody = (await res.json().catch(() => null)) as { error?: string } | null
+          throw new Error(errBody?.error || `HTTP ${res.status}`)
+        }
         const data = (await res.json()) as BoardApiResponse
         setExtraBoards((prev) => ({ ...prev, [key]: data.items }))
       } catch (error: unknown) {
         setBoardErrors((prev) => ({
           ...prev,
-          [key]: error instanceof Error ? error.message : '榜单加载失败',
+          [key]: error instanceof Error ? error.message : t('hotEmpty'),
         }))
       } finally {
         setBoardLoading((prev) => ({ ...prev, [key]: false }))
       }
     },
-    [extraBoards, homeData]
+    [extraBoards, homeData, t]
   )
 
   const handleBoardChange = (key: HotBoardKey) => {
@@ -152,33 +178,57 @@ export function HomeClient() {
       ? (homeData?.boards[activeBoard] ?? [])
       : [])
 
-  const fetchCustomRss = useCallback(async (url: string) => {
-    setRssLoading(true)
-    setRssError(null)
-    setRssFeed(null)
-    try {
-      const res = await fetch('/api/rss/fetch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url }),
-      })
-      const data = (await res.json()) as RssFeedResponse | { ok: false; error?: string }
-      if (!res.ok || !data.ok) {
-        throw new Error('error' in data && data.error ? data.error : `HTTP ${res.status}`)
+  const runRssRequest = useCallback(
+    async (payload: { url: string; refresh?: boolean } | { sources: Array<{ name: string; url: string }>; refresh?: boolean }) => {
+      rssAbortRef.current?.abort()
+      const controller = new AbortController()
+      rssAbortRef.current = controller
+      const seq = rssSeqRef.current + 1
+      rssSeqRef.current = seq
+
+      setRssLoading(true)
+      setRssError(null)
+      setRssFeed(null)
+      try {
+        const res = await fetch('/api/rss/fetch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        })
+        const data = (await res.json()) as RssFeedResponse | { ok: false; error?: string }
+        if (rssSeqRef.current !== seq) return
+        if (!res.ok || !data.ok) {
+          throw new Error('error' in data && data.error ? data.error : `HTTP ${res.status}`)
+        }
+        setRssFeed(data)
+      } catch (error: unknown) {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        if (rssSeqRef.current !== seq) return
+        setRssError(error instanceof Error ? error.message : t('rssLoadError'))
+      } finally {
+        if (rssSeqRef.current === seq) {
+          setRssLoading(false)
+        }
       }
-      setRssFeed(data)
-    } catch (error: unknown) {
-      setRssError(error instanceof Error ? error.message : t('rssLoadError'))
-    } finally {
-      setRssLoading(false)
-    }
-  }, [t])
+    },
+    [t]
+  )
 
   const enabledSources = rssSources.filter((s) => s.enabled)
 
   const handleSelectRss = (id: string, url: string) => {
     setSelectedRssId(id)
-    void fetchCustomRss(url)
+    void runRssRequest({ url })
+  }
+
+  const handleSelectAllRss = (refresh = false) => {
+    if (enabledSources.length === 0) return
+    setSelectedRssId(ALL_FEEDS_ID)
+    void runRssRequest({
+      sources: enabledSources.slice(0, 10).map((s) => ({ name: s.name, url: s.url })),
+      refresh,
+    })
   }
 
   const enableStarterSource = (id: string) => {
@@ -429,8 +479,8 @@ export function HomeClient() {
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[hsl(var(--muted-foreground))]">
                 <span>
                   {homeData.aiNews.provider === 'ithome'
-                    ? '当前回退来源：IT之家 RSS'
-                    : '来源：AI-Bot 每日资讯'}
+                    ? t('aiProviderFallback')
+                    : t('aiProviderPrimary')}
                 </span>
                 <span>{homeData.aiNews.date}</span>
               </div>
@@ -514,27 +564,49 @@ export function HomeClient() {
                     ))}
                   </div>
                 ) : (
-                  enabledSources.map((source) => {
-                    const active = selectedRssId === source.id
-                    return (
+                  <>
+                    {enabledSources.length > 1 && (
                       <button
-                        key={source.id}
                         type="button"
-                        onClick={() => handleSelectRss(source.id, source.url)}
+                        onClick={() => handleSelectAllRss(false)}
                         className={cn(
                           'flex w-full cursor-pointer flex-col items-start rounded-lg border px-3 py-2 text-left transition-colors',
-                          active
+                          selectedRssId === ALL_FEEDS_ID
                             ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.09)]'
                             : 'border-[hsl(var(--border))] hover:bg-[hsl(var(--accent))]'
                         )}
                       >
-                        <span className="text-sm font-medium">{source.name}</span>
+                        <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
+                          <Layers className="h-3.5 w-3.5 text-[hsl(var(--primary))]" />
+                          {t('rssAllFeeds')}
+                        </span>
                         <span className="w-full truncate text-[11px] text-[hsl(var(--muted-foreground))]">
-                          {source.url}
+                          {t('rssAllFeedsDesc')}
                         </span>
                       </button>
-                    )
-                  })
+                    )}
+                    {enabledSources.map((source) => {
+                      const active = selectedRssId === source.id
+                      return (
+                        <button
+                          key={source.id}
+                          type="button"
+                          onClick={() => handleSelectRss(source.id, source.url)}
+                          className={cn(
+                            'flex w-full cursor-pointer flex-col items-start rounded-lg border px-3 py-2 text-left transition-colors',
+                            active
+                              ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.09)]'
+                              : 'border-[hsl(var(--border))] hover:bg-[hsl(var(--accent))]'
+                          )}
+                        >
+                          <span className="text-sm font-medium">{source.name}</span>
+                          <span className="w-full truncate text-[11px] text-[hsl(var(--muted-foreground))]">
+                            {source.url}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </>
                 )}
               </CardContent>
             </Card>
@@ -546,8 +618,12 @@ export function HomeClient() {
                 <PartialErrorBanner
                   message={`${t('rssLoadError')}: ${rssError}`}
                   onRetry={() => {
+                    if (selectedRssId === ALL_FEEDS_ID) {
+                      handleSelectAllRss(true)
+                      return
+                    }
                     const current = enabledSources.find((s) => s.id === selectedRssId)
-                    if (current) void fetchCustomRss(current.url)
+                    if (current) void runRssRequest({ url: current.url, refresh: true })
                   }}
                 />
               ) : !rssFeed ? (
@@ -559,9 +635,35 @@ export function HomeClient() {
               ) : (
                 <Card>
                   <CardHeader className="pb-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <CardTitle className="text-base">{rssFeed.feedTitle}</CardTitle>
-                      <Badge variant="secondary">{rssFeed.items.length} 条</Badge>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <CardTitle className="text-base">
+                        {selectedRssId === ALL_FEEDS_ID ? t('rssAllFeeds') : rssFeed.feedTitle}
+                      </CardTitle>
+                      <div className="flex items-center gap-2">
+                        {rssFeed.cached && (
+                          <Badge variant="outline" className="text-[11px]">
+                            {t('rssCachedTag')}
+                          </Badge>
+                        )}
+                        <Badge variant="secondary">
+                          {rssFeed.items.length} {t('rssItemsUnit')}
+                        </Badge>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            if (selectedRssId === ALL_FEEDS_ID) {
+                              handleSelectAllRss(true)
+                              return
+                            }
+                            const current = enabledSources.find((s) => s.id === selectedRssId)
+                            if (current) void runRssRequest({ url: current.url, refresh: true })
+                          }}
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          {t('refresh')}
+                        </Button>
+                      </div>
                     </div>
                   </CardHeader>
                   <CardContent>
@@ -574,19 +676,28 @@ export function HomeClient() {
                             className="shn-card-pad rounded-xl border border-[hsl(var(--border)/0.7)] bg-[hsl(var(--background)/0.6)]"
                           >
                             <div className="flex items-start justify-between gap-3">
-                              {href ? (
-                                <a
-                                  href={href}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-start gap-1.5 font-medium hover:text-[hsl(var(--primary))] hover:underline"
-                                >
-                                  <span>{item.title}</span>
-                                  <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 opacity-60" />
-                                </a>
-                              ) : (
-                                <span className="font-medium">{item.title}</span>
-                              )}
+                              <div className="min-w-0 space-y-1">
+                                {item.sourceName && (
+                                  <Badge variant="secondary" className="text-[11px]">
+                                    {item.sourceName}
+                                  </Badge>
+                                )}
+                                <div>
+                                  {href ? (
+                                    <a
+                                      href={href}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-start gap-1.5 font-medium hover:text-[hsl(var(--primary))] hover:underline"
+                                    >
+                                      <span>{item.title}</span>
+                                      <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 opacity-60" />
+                                    </a>
+                                  ) : (
+                                    <span className="font-medium">{item.title}</span>
+                                  )}
+                                </div>
+                              </div>
                               {item.pubDate && (
                                 <span className="shrink-0 text-xs text-[hsl(var(--muted-foreground))]">
                                   {item.pubDate}

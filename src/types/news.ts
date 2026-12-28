@@ -6,6 +6,7 @@ export const HOT_BOARD_KEYS = [
   'toutiao',
   'douyin',
   'quark',
+  'history',
 ] as const
 
 export type HotBoardKey = (typeof HOT_BOARD_KEYS)[number]
@@ -25,6 +26,7 @@ export const HOT_BOARD_META: Record<HotBoardKey, HotBoardMeta> = {
   douyin: { key: 'douyin', labelZh: '抖音热点', labelEn: 'Douyin', accent: '#111827' },
   toutiao: { key: 'toutiao', labelZh: '今日头条', labelEn: 'Toutiao', accent: '#ef4444' },
   quark: { key: 'quark', labelZh: '夸克热榜', labelEn: 'Quark', accent: '#0ea5e9' },
+  history: { key: 'history', labelZh: '历史上的今天', labelEn: 'On This Day', accent: '#8b5cf6' },
 }
 
 export interface Daily60sPayload {
@@ -94,6 +96,7 @@ export interface RssFeedItem {
   link: string
   description: string
   pubDate: string
+  sourceName?: string
 }
 
 export interface RssFeedResponse {
@@ -101,4 +104,5 @@ export interface RssFeedResponse {
   feedTitle: string
   feedUrl: string
   items: RssFeedItem[]
+  cached?: boolean
 }
