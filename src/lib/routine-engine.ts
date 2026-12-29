@@ -451,7 +451,7 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
       directionCue: 'center',
       countdownSec: isHold ? Math.max(1, Math.ceil(5 - local)) : Math.max(1, Math.ceil(8 - local)),
       repLabel: `${repIdx + 1} / 3`,
-      newsIndex: 4 + repIdx,
+      newsIndex: 4,
       breathPhase: isHold ? 'exhale' : 'inhale',
       breathProgress: isHold ? local / 5 : (local - 5) / 3,
       pose: isHold ? 'chin_tuck' : 'neutral',
@@ -491,7 +491,7 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
         directionCue: 'center',
         countdownSec: Math.max(1, Math.ceil(2 - phaseElapsed)),
         repLabel: '1 / 3',
-        newsIndex: 7,
+        newsIndex: 5,
         breathPhase: 'inhale',
         breathProgress: phaseElapsed / 2,
         pose: 'neutral',
@@ -529,7 +529,7 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
       directionCue: 'center',
       countdownSec: isHold ? Math.max(1, Math.ceil(5 - local)) : Math.max(1, Math.ceil(8 - local)),
       repLabel: `${repIdx + 1} / 3`,
-      newsIndex: 7 + repIdx,
+      newsIndex: 5,
       breathPhase: isHold ? 'exhale' : 'inhale',
       breathProgress: isHold ? local / 5 : (local - 5) / 3,
       pose: isHold ? 'scapular_squeeze' : 'neutral',
@@ -1000,44 +1000,55 @@ export function computeSafeCardGeometry(params: {
   const stageW = Math.max(360, params.stageWidth)
   const stageH = Math.max(360, params.stageHeight)
 
-  const topPad = 76
-  const bottomPad = 88
+  const topPad = 60
+  const bottomPad = 76
   const sidePad = Math.max(24, Math.round(stageW * 0.03))
 
   // OSHA clamp: cap active horizontal span on ultrawide monitors (< 35 deg turn)
   const rawInnerW = Math.max(260, stageW - sidePad * 2)
   const activeSpanW =
     params.displayPreset === 'ultrawide'
-      ? Math.min(rawInnerW, 1120)
+      ? Math.min(rawInnerW, 1160)
       : params.displayPreset === 'desktop'
-        ? Math.min(rawInnerW, 1180)
+        ? Math.min(rawInnerW, 1220)
         : rawInnerW
 
-  const availH = Math.max(160, stageH - topPad - bottomPad)
+  const availH = Math.max(180, stageH - topPad - bottomPad)
   const theta = (clampNumber(Math.abs(params.tiltDeg), 0, 25) * Math.PI) / 180
   const cosT = Math.cos(theta)
   const sinT = Math.sin(theta)
 
   const isSideAnchor = params.anchor === 'left' || params.anchor === 'right'
   const idealWidth = isSideAnchor
-    ? Math.min(Math.round(activeSpanW * 0.44), 480)
-    : Math.min(Math.round(activeSpanW * 0.56), 540)
+    ? Math.min(Math.round(activeSpanW * 0.46), 560)
+    : Math.min(Math.round(activeSpanW * 0.62), 680)
 
-  let safeHeight = clampNumber(params.estimatedCardHeight ?? 210, 140, availH)
-  let safeWidth = Math.max(240, idealWidth)
+  // Generous reading height derived from available stage height (no shrunk DOM measurement feedback loop)
+  let safeHeight: number
+  let safeWidth = Math.max(260, idealWidth)
 
   // Enforce rotated vertical bounding box: W*sin(t) + H*cos(t) <= availH
   // and rotated horizontal bounding box: W*cos(t) + H*sin(t) <= activeSpanW
   if (sinT > 1e-4) {
-    // First ensure H*cos(t) leaves comfortable room for W*sin(t)
-    const maxAllowedH = Math.max(120, Math.floor((availH - 240 * sinT) / cosT))
-    safeHeight = Math.min(safeHeight, maxAllowedH)
+    // Allocate ~64% vertical budget to card height so multi-item cards breathe cleanly at up to 20 deg
+    const targetTiltedH = Math.min(Math.floor((availH * 0.64) / cosT), 360)
+    const requestedH = params.estimatedCardHeight
+      ? Math.max(params.estimatedCardHeight, targetTiltedH)
+      : targetTiltedH
+    const maxAllowedH = Math.max(140, Math.floor((availH - 260 * sinT) / cosT))
+    safeHeight = clampNumber(requestedH, 140, maxAllowedH)
     const maxWByHeight = Math.floor((availH - safeHeight * cosT) / sinT)
     const maxWByWidth = Math.floor((activeSpanW - safeHeight * sinT) / cosT)
     safeWidth = clampNumber(Math.min(safeWidth, maxWByHeight, maxWByWidth), 220, activeSpanW)
   } else {
     safeWidth = Math.min(safeWidth, activeSpanW)
-    safeHeight = Math.min(safeHeight, availH)
+    safeHeight = clampNumber(
+      params.estimatedCardHeight
+        ? Math.max(params.estimatedCardHeight, Math.round(availH * 0.86))
+        : Math.round(availH * 0.86),
+      180,
+      Math.min(availH, 540)
+    )
   }
 
   // Final proportional shrink safety pass if rounding nudged a pixel over
@@ -1070,8 +1081,10 @@ export function computeSafeCardGeometry(params: {
   else if (params.anchor === 'right') desiredX = maxCenterX
   const centerX = clampNumber(desiredX, minCenterX, maxCenterX)
 
-  const offsetX = Math.round(centerX - stageW / 2)
-  const offsetY = Math.round(centerY - stageH / 2)
+  const rawOffsetX = centerX - stageW / 2
+  const rawOffsetY = centerY - stageH / 2
+  const offsetX = rawOffsetX === 0 ? 0 : Math.sign(rawOffsetX) * Math.floor(Math.abs(rawOffsetX))
+  const offsetY = rawOffsetY === 0 ? 0 : Math.sign(rawOffsetY) * Math.floor(Math.abs(rawOffsetY))
 
   // Compute exact post-rounding bounds
   const actualCenterX = stageW / 2 + offsetX

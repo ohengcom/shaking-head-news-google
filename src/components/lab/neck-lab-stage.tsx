@@ -8,27 +8,29 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  CheckCircle2,
-  ChevronDown,
+  Check,
   ExternalLink,
   Eye,
-  Info,
+  Languages,
   Laptop,
+  Maximize2,
+  Minimize2,
   Monitor,
   MonitorSmartphone,
+  Moon,
+  Newspaper,
   Pause,
   PictureInPicture2,
   Play,
   RefreshCw,
   Repeat2,
   RotateCcw,
-  ShieldCheck,
   SkipForward,
-  Sparkles,
+  SlidersHorizontal,
+  Sun,
   Volume2,
   VolumeX,
   Wind,
-  X,
 } from 'lucide-react'
 import {
   DISCLAIMER,
@@ -52,6 +54,7 @@ import {
   appendFeelCheck,
   loadFeelChecks,
   loadLabPrefs,
+  markExplicitLanguageChoice,
   saveLabPrefs,
   summarizeFeelChecks,
   type FeelCheckEntry,
@@ -68,10 +71,18 @@ import { useAppSettings } from '@/components/app-settings-provider'
 import { useI18n } from '@/lib/i18n'
 import { PostureFigureSvg } from '@/components/lab/posture-figure-svg'
 import { SourceCitationDialog } from '@/components/lab/source-citation-dialog'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
+import { Switch } from '@/components/ui/switch'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
+import packageJson from '../../../package.json'
 import type { BriefApiResponse, BriefItem, BriefLanguage } from '@/types/news'
 
 interface NeckLabStageProps {
@@ -85,53 +96,53 @@ const FALLBACK_ITEMS: Record<BriefLanguage, BriefItem[]> = {
   zh: [
     {
       id: 'fallback-zh-1',
-      title: '给脖子放个 3 分钟的小假：慢转头、停稳读、再远眺',
-      description: '当前处于离线简报模式，你依然可以完整跟练全部循证动作。',
-      source: 'Desktop Neck Lab',
+      title: '给脖子放个三分钟的小假：慢转头、停稳读、再远眺',
+      description: '当前使用内置护颈短句，你依然可以完整跟练全部循证动作。',
+      source: '摇头新闻',
     },
     {
       id: 'fallback-zh-2',
-      title: '研究表明每 20–30 分钟一次 2–3 分钟主动微休息可缓解久坐僵硬',
-      description: '保持双肩自然下沉，在完全无痛的范围内活动。',
-      source: 'Desktop Neck Lab',
+      title: '每 20 至 30 分钟一次短暂主动微休息，有助缓解久坐带来的颈肩僵硬',
+      description: '双肩自然下沉，全程保持缓慢、无痛。',
+      source: '摇头新闻',
     },
     {
       id: 'fallback-zh-3',
-      title: '下巴水平后缩与肩胛后缩是办公族最循证的深层肌激活组合',
-      description: '呼气时轻轻保持 5 秒，切勿低头或憋气。',
-      source: 'Desktop Neck Lab',
+      title: '下巴水平后缩与肩胛后缩，是办公人群最循证的深层颈肌激活组合',
+      description: '呼气时轻轻保持 5 秒，眼睛始终平视前方。',
+      source: '摇头新闻',
     },
     {
       id: 'fallback-zh-4',
-      title: '最好的姿势不是一动不动，而是你的下一个姿势',
-      description: '点击刷新可重新尝试加载今日 60s 实时简报。',
-      source: 'Desktop Neck Lab',
+      title: '最好的姿势不是僵硬不动，而是你的下一个姿势',
+      description: '打开右上角简报抽屉可随时重新拉取今日实时简报。',
+      source: '摇头新闻',
     },
   ],
   en: [
     {
       id: 'fallback-en-1',
-      title: 'Give your neck a calm 3-minute break: turn gently, settle, then look far',
-      description: 'Offline fallback cards keep your guided break working smoothly anytime.',
-      source: 'Desktop Neck Lab',
+      title: 'Give your neck a calm three-minute break: turn gently, settle, then look far',
+      description: 'Built-in fallback prompts keep your guided desk break smooth anytime.',
+      source: 'Shaking Head News',
     },
     {
       id: 'fallback-en-2',
-      title: 'Active 2–3 minute micro-breaks every 20–30 minutes ease desk stiffness',
-      description: 'Keep both shoulders relaxed and move only within a pain-free range.',
-      source: 'Desktop Neck Lab',
+      title: 'Brief active micro-breaks every 20 to 30 minutes help ease desk stiffness',
+      description: 'Keep shoulders dropped and move strictly within a pain-free range.',
+      source: 'Shaking Head News',
     },
     {
       id: 'fallback-en-3',
-      title: 'Chin tucks plus scapular retraction activate deep cervical stabilizers',
-      description: 'Glide horizontally on a slow 5-second exhale—never nod down.',
-      source: 'Desktop Neck Lab',
+      title: 'Chin tucks paired with scapular retraction activate deep cervical stabilizers',
+      description: 'Glide horizontally on a slow 5-second exhale—keep eyes level.',
+      source: 'Shaking Head News',
     },
     {
       id: 'fallback-en-4',
-      title: 'Your next posture is your best posture—gentle variety beats rigidity',
-      description: 'Click Refresh below to retry fetching today’s live BBC headlines.',
-      source: 'Desktop Neck Lab',
+      title: 'Your next posture is your best posture—calm variety beats rigidity',
+      description: 'Open Briefs in the top bar anytime to refresh live BBC headlines.',
+      source: 'Shaking Head News',
     },
   ],
 }
@@ -157,13 +168,13 @@ function formatClock(totalSeconds: number): string {
 }
 
 export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStageProps) {
-  const { language } = useI18n()
-  const { prefersReducedMotion } = useAppSettings()
+  const { language, t } = useI18n()
+  const { settings, updateSettings, prefersReducedMotion } = useAppSettings()
   const { resolvedTheme } = useTheme()
   const isZh = language === 'zh'
   const isDark = resolvedTheme === 'dark'
 
-  // Brief state per language
+  // Brief cache per language
   const [briefs, setBriefs] = useState<Record<BriefLanguage, BriefApiResponse | null>>({
     zh: initialZhBrief,
     en: initialEnBrief,
@@ -171,18 +182,20 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
   const [briefLoading, setBriefLoading] = useState(false)
   const [briefNotice, setBriefNotice] = useState<string | null>(null)
 
-  // Local lab preferences & Feel Check history
+  // Local preferences & Feel Check history
   const [prefs, setPrefs] = useState<LabPrefs>(DEFAULT_LAB_PREFS)
   const [autoPreset, setAutoPreset] = useState<DisplayPreset>('desktop')
   const [feelChecks, setFeelChecks] = useState<FeelCheckEntry[]>([])
   const [votedThisRound, setVotedThisRound] = useState<FeelRating | null>(null)
 
-  // Routine playback state
+  // Routine & modal state
   const [status, setStatus] = useState<SessionStatus>('idle')
   const [elapsedSec, setElapsedSec] = useState(0)
   const [citationExerciseId, setCitationExerciseId] = useState<ExerciseId>('neck_rotation')
   const [citationOpen, setCitationOpen] = useState(false)
-  const [fullBriefOpen, setFullBriefOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [briefDrawerOpen, setBriefDrawerOpen] = useState(false)
+  const [isFullscreen, setIsFullscreen] = useState(false)
 
   // Optional Document PiP / micro-break timer companion
   const [pipSupported, setPipSupported] = useState(false)
@@ -191,11 +204,10 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
   const pipHandleRef = useRef<PipCompanionHandle | null>(null)
   const originalTitleRef = useRef<string>('')
 
-  // Stage & card measurement refs for exact zero-clipping bounding-box math
+  // Stage measurement ref for exact zero-clipping bounding-box math (no card height feedback loop)
   const stageRef = useRef<HTMLDivElement | null>(null)
-  const cardMeasureRef = useRef<HTMLDivElement | null>(null)
-  const [stageSize, setStageSize] = useState({ width: 1120, height: 540 })
-  const [cardHeight, setCardHeight] = useState(210)
+  const [stageSize, setStageSize] = useState({ width: 1200, height: 640 })
+  const [manualBatchShift, setManualBatchShift] = useState(0)
   const lastAudioCueKeyRef = useRef<string>('')
 
   // Hydrate local lab preferences & detect screen width preset asynchronously after mount
@@ -210,19 +222,22 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
       setPipSupported(isDocumentPipSupported())
       setCompanionSecondsLeft(loaded.breakIntervalMinutes * 60)
       originalTitleRef.current = document.title
+      setIsFullscreen(Boolean(document.fullscreenElement))
     })
 
-    const onResize = () => {
-      setAutoPreset(recommendDisplayPreset(window.innerWidth))
-    }
+    const onResize = () => setAutoPreset(recommendDisplayPreset(window.innerWidth))
+    const onFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement))
+
     window.addEventListener('resize', onResize, { passive: true })
+    document.addEventListener('fullscreenchange', onFullscreenChange)
     return () => {
       cancelled = true
       window.removeEventListener('resize', onResize)
+      document.removeEventListener('fullscreenchange', onFullscreenChange)
     }
   }, [])
 
-  // Measure fixed stage dimensions via ResizeObserver
+  // Measure full-viewport stage dimensions via ResizeObserver
   useEffect(() => {
     const el = stageRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
@@ -238,23 +253,6 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
     return () => observer.disconnect()
   }, [])
 
-  // Measure rendered news card height so rotated envelope always stays strictly inside stage
-  const isStageCardVisible = status === 'idle' || elapsedSec < 153
-  useEffect(() => {
-    const el = cardMeasureRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const update = () => {
-      const h = el.offsetHeight
-      if (h > 80) {
-        setCardHeight(Math.min(320, Math.max(150, Math.round(h))))
-      }
-    }
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [status, isStageCardVisible])
-
   const updatePrefs = useCallback((patch: Partial<LabPrefs>) => {
     setPrefs((prev) => {
       const next = { ...prev, ...patch }
@@ -263,42 +261,7 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
     })
   }, [])
 
-  // Fetch brief when switching to a language that wasn't preloaded
-  const fetchBrief = useCallback(
-    async (targetLang: BriefLanguage, refresh = false) => {
-      setBriefLoading(true)
-      setBriefNotice(null)
-      try {
-        const res = await fetch(
-          `/api/brief?lang=${targetLang}${refresh ? '&refresh=1' : ''}`,
-          { cache: 'no-store' }
-        )
-        if (res.status === 429) {
-          setBriefNotice(
-            targetLang === 'en'
-              ? 'Refreshed too frequently — please wait a moment.'
-              : '刷新过于频繁，请稍候片刻再试。'
-          )
-          return
-        }
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`)
-        }
-        const data = (await res.json()) as BriefApiResponse
-        setBriefs((prev) => ({ ...prev, [targetLang]: data }))
-      } catch {
-        setBriefNotice(
-          targetLang === 'en'
-            ? 'Live headlines temporarily unreachable — using built-in break prompts.'
-            : '实时简报暂时不可用，已切换至内置护颈短句，不影响跟练。'
-        )
-      } finally {
-        setBriefLoading(false)
-      }
-    },
-    []
-  )
-
+  // Fetch missing language brief cleanly
   useEffect(() => {
     if (briefs[language]) return
     let cancelled = false
@@ -316,7 +279,7 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
           setBriefs((prev) => ({ ...prev, [language]: data }))
         }
       } catch {
-        // Fallback deck already covers offline/transient error smoothly.
+        // Built-in fallback items keep the break functional offline.
       }
     }
 
@@ -326,6 +289,29 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
       controller.abort()
     }
   }, [language, briefs])
+
+  const refreshBrief = useCallback(async () => {
+    setBriefLoading(true)
+    setBriefNotice(null)
+    try {
+      const res = await fetch(`/api/brief?lang=${language}&refresh=1`, { cache: 'no-store' })
+      if (res.status === 429) {
+        setBriefNotice(
+          isZh ? '刷新过于频繁，请稍候片刻再试。' : 'Refreshed too often—please wait a moment.'
+        )
+        return
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = (await res.json()) as BriefApiResponse
+      setBriefs((prev) => ({ ...prev, [language]: data }))
+    } catch {
+      setBriefNotice(
+        isZh ? '实时简报暂不可用，继续使用已缓存内容。' : 'Live feed temporarily unavailable.'
+      )
+    } finally {
+      setBriefLoading(false)
+    }
+  }, [language, isZh])
 
   const activeBrief = briefs[language]
   const activeItems = useMemo<BriefItem[]>(() => {
@@ -401,8 +387,8 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
       frame.audioCueKey === 'rotation-0-cue' ||
       frame.audioCueKey === 'chin_tuck-intro' ||
       frame.audioCueKey === 'scapular-intro' ||
-      frame.audioCueKey.startsWith('block3-') &&
-        (frame.audioCueKey.endsWith('-intro') || frame.audioCueKey.endsWith('-0-cue'))
+      (frame.audioCueKey.startsWith('block3-') &&
+        (frame.audioCueKey.endsWith('-intro') || frame.audioCueKey.endsWith('-0-cue')))
     ) {
       soundCues.playStageCue()
     }
@@ -418,7 +404,6 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
       lastAudioCueKeyRef.current = ''
       setElapsedSec(startAtSec)
       setStatus('running')
-      // Reset next companion countdown if active
       if (companionActive) {
         setCompanionSecondsLeft(prefs.breakIntervalMinutes * 60)
       }
@@ -431,9 +416,7 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
       startRoutine(0)
       return
     }
-    if (prefs.soundEnabled) {
-      soundCues.unlock()
-    }
+    if (prefs.soundEnabled) soundCues.unlock()
     setStatus((prev) => (prev === 'running' ? 'paused' : 'running'))
   }, [status, startRoutine, prefs.soundEnabled])
 
@@ -446,9 +429,7 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
   const jumpToPhase = useCallback(
     (phaseId: Exclude<RoutinePhaseId, 'complete'>) => {
       const targetSec = getBlockStartSec(phaseId)
-      if (prefs.soundEnabled) {
-        soundCues.unlock()
-      }
+      if (prefs.soundEnabled) soundCues.unlock()
       setVotedThisRound(null)
       lastAudioCueKeyRef.current = ''
       setElapsedSec(targetSec)
@@ -479,39 +460,61 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
     }
   }, [prefs.block3Exercise, updatePrefs, frame.phase])
 
-  // Keyboard accessibility: Esc immediately levels to neutral, Space starts/pauses
+  const toggleFullscreen = useCallback(async () => {
+    if (typeof document === 'undefined') return
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen()
+      } else {
+        await document.exitFullscreen()
+      }
+    } catch {
+      // Ignore fullscreen denial cleanly.
+    }
+  }, [])
+
+  // Keyboard shortcuts: Space start/pause, Esc level immediately, F toggle fullscreen
   useEffect(() => {
+    const anyModalOpen = citationOpen || settingsOpen || briefDrawerOpen
     const onKeyDown = (event: KeyboardEvent) => {
-      if (citationOpen) return
+      if (anyModalOpen) return
       if (event.key === 'Escape' && status !== 'idle') {
         event.preventDefault()
         resetToNeutral()
         return
       }
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (isEditableOrInteractive(event.target)) return
+
       if (event.code === 'Space' && !event.repeat && !event.defaultPrevented) {
-        if (event.ctrlKey || event.metaKey || event.altKey) return
-        if (isEditableOrInteractive(event.target)) return
         event.preventDefault()
         togglePlayPause()
+      } else if ((event.key === 'f' || event.key === 'F') && !event.repeat) {
+        event.preventDefault()
+        void toggleFullscreen()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [citationOpen, status, resetToNeutral, togglePlayPause])
+  }, [
+    citationOpen,
+    settingsOpen,
+    briefDrawerOpen,
+    status,
+    resetToNeutral,
+    togglePlayPause,
+    toggleFullscreen,
+  ])
 
   // Micro-break companion countdown (Document PiP + graceful Tab Title fallback)
   useEffect(() => {
     if (!companionActive) {
-      if (originalTitleRef.current) {
-        document.title = originalTitleRef.current
-      }
+      if (originalTitleRef.current) document.title = originalTitleRef.current
       return
     }
-
     const timer = setInterval(() => {
       setCompanionSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0))
     }, 1000)
-
     return () => clearInterval(timer)
   }, [companionActive])
 
@@ -529,13 +532,12 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
         isDue,
       })
     } else {
-      // Graceful fallback: update tab title gently
       const mins = Math.ceil(companionSecondsLeft / 60)
       const base = isZh ? '摇头新闻' : 'Shaking Head News'
       document.title = isDue
         ? isZh
-          ? `[🌿 休息一下] ${base}`
-          : `[🌿 Break] ${base}`
+          ? `[休息提醒] ${base}`
+          : `[Break Due] ${base}`
         : `[${mins}m] ${base}`
     }
   }, [companionActive, companionSecondsLeft, language, isDark, isZh])
@@ -552,9 +554,7 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
       pipHandleRef.current?.close()
       pipHandleRef.current = null
       setCompanionActive(false)
-      if (originalTitleRef.current) {
-        document.title = originalTitleRef.current
-      }
+      if (originalTitleRef.current) document.title = originalTitleRef.current
       return
     }
 
@@ -571,12 +571,8 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
           isDue: false,
         },
         {
-          onStartBreak: () => {
-            startRoutine(0)
-          },
-          onSnooze5Min: () => {
-            setCompanionSecondsLeft((prev) => prev + 5 * 60)
-          },
+          onStartBreak: () => startRoutine(0),
+          onSnooze5Min: () => setCompanionSecondsLeft((prev) => prev + 5 * 60),
           onClose: () => {
             pipHandleRef.current = null
             setCompanionActive(false)
@@ -589,12 +585,9 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
         return
       }
     }
-
-    // Fallback mode (Tab Title countdown)
     setCompanionActive(true)
   }, [companionActive, prefs.breakIntervalMinutes, pipSupported, language, isDark, startRoutine])
 
-  // Record 3-second local-only Feel Check micro-vote
   const handleFeelVote = useCallback(
     (rating: FeelRating) => {
       const updated = appendFeelCheck({
@@ -610,21 +603,45 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
 
   const feelSummary = useMemo(() => summarizeFeelChecks(feelChecks), [feelChecks])
 
-  // Active exercise metadata & citation badge label
-  const activeExerciseId: ExerciseId =
-    status === 'idle' ? 'neck_rotation' : frame.exerciseId
+  const cycleTheme = () => {
+    const next =
+      settings.theme === 'light' ? 'dark' : settings.theme === 'dark' ? 'system' : 'light'
+    updateSettings({ theme: next })
+  }
+
+  const toggleLanguage = () => {
+    markExplicitLanguageChoice()
+    updateSettings({ language: language === 'zh' ? 'en' : 'zh' })
+  }
+
+  // Active exercise & multi-item news batch (paced for 11s–24s settled holds so users never run out of news)
+  const activeExerciseId: ExerciseId = status === 'idle' ? 'neck_rotation' : frame.exerciseId
   const activeExercise = EXERCISE_BY_ID[activeExerciseId]
   const primarySource = getSourcesByIds(activeExercise.sourceIds)[0]
 
-  // Active news card content
-  const currentNews =
-    activeItems[
-      status === 'idle' ? 0 : frame.newsIndex % Math.max(1, activeItems.length)
-    ] ?? FALLBACK_ITEMS[language][0]
-
-  // Zero-clipping card geometry for current stage size, anchor & tilt angle
   const effectiveAnchor = status === 'idle' ? 'center' : frame.anchor
   const effectiveTilt = status === 'idle' ? 0 : frame.cardTiltDeg
+
+  const batchSize = useMemo(() => {
+    if (status === 'idle') return isZh ? 4 : 3
+    if (effectiveTilt !== 0) return 2
+    if (isZh) return stageSize.height >= 640 ? 4 : 3
+    return 2
+  }, [status, effectiveTilt, isZh, stageSize.height])
+
+  const currentBatch = useMemo(() => {
+    const pool = activeItems.length > 0 ? activeItems : FALLBACK_ITEMS[language]
+    const total = pool.length
+    const count = Math.min(batchSize, total)
+    const baseBatchIdx = status === 'idle' ? 0 : frame.newsIndex
+    const startOffset = ((baseBatchIdx + manualBatchShift) * count) % total
+    const slice: Array<{ item: BriefItem; displayNum: number }> = []
+    for (let i = 0; i < count; i += 1) {
+      const idx = (startOffset + i) % total
+      slice.push({ item: pool[idx], displayNum: idx + 1 })
+    }
+    return slice
+  }, [activeItems, language, batchSize, status, frame.newsIndex, manualBatchShift])
 
   const geom = useMemo(
     () =>
@@ -634,9 +651,8 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
         displayPreset: effectivePreset,
         anchor: effectiveAnchor,
         tiltDeg: effectiveTilt,
-        estimatedCardHeight: cardHeight,
       }),
-    [stageSize.width, stageSize.height, effectivePreset, effectiveAnchor, effectiveTilt, cardHeight]
+    [stageSize.width, stageSize.height, effectivePreset, effectiveAnchor, effectiveTilt]
   )
 
   const leftSlotGeom = useMemo(
@@ -647,7 +663,6 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
         displayPreset: effectivePreset,
         anchor: 'left',
         tiltDeg: 0,
-        estimatedCardHeight: 200,
       }),
     [stageSize.width, stageSize.height, effectivePreset]
   )
@@ -660,12 +675,10 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
         displayPreset: effectivePreset,
         anchor: 'right',
         tiltDeg: 0,
-        estimatedCardHeight: 200,
       }),
     [stageSize.width, stageSize.height, effectivePreset]
   )
 
-  const remainingTotalSec = Math.max(0, TOTAL_ROUTINE_SECONDS - elapsedSec)
   const isRunning = status === 'running'
   const showFarGazeScreen = status !== 'idle' && frame.phase === 'far_gaze'
   const showCompleteScreen = status === 'complete' || frame.phase === 'complete'
@@ -677,10 +690,7 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
       frame.exerciseId === 'scapular_retraction' ||
       frame.exerciseId === 'shoulder_shrug_drop')
 
-  const stageMaxWidthClass =
-    effectivePreset === 'ultrawide'
-      ? 'max-w-[min(1240px,86vw)]'
-      : 'max-w-[1240px]'
+  const mainPhases = useMemo(() => ROUTINE_BLOCKS.filter((b) => b.id !== 'prep'), [])
 
   const openCitationFor = (exId: ExerciseId) => {
     setCitationExerciseId(exId)
@@ -688,532 +698,390 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
   }
 
   return (
-    <div className="mx-auto w-full space-y-4">
-      {/* Compact Calm Hero Bar */}
-      <section className="rounded-3xl border border-[hsl(var(--border)/0.88)] bg-[hsl(var(--card)/0.92)] px-5 py-4 shadow-[var(--shadow-sm)] sm:px-6">
-        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="default" className="gap-1.5 text-[11px]">
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                {isZh ? 'Desktop Neck Lab · 循证 3 分钟微休息' : 'Desktop Neck Lab · 3-Min Evidence-Based Break'}
-              </Badge>
-              <span className="text-xs font-medium text-[hsl(var(--muted-foreground))]">
-                {activeBrief?.sourceName || (isZh ? '每日 60s 简报' : 'BBC Top Stories')}
-                {activeBrief?.date ? ` · ${activeBrief.date}` : ''}
-              </span>
-            </div>
-            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-              {isZh ? '给脖子放个 3 分钟的小假' : 'Give your neck a 3-minute break.'}
-            </h1>
-            <p className="max-w-2xl text-xs leading-relaxed text-[hsl(var(--muted-foreground))] sm:text-sm">
-              {isZh
-                ? '固定显示器参照舞台：视觉锚点引导慢转头与深层颈肌激活，停稳后阅读今日清晰简报，最后 20 秒真正离屏远眺。'
-                : 'Built for fixed desktop monitors: visual cues guide slow turns and deep neck activation, crisp headlines appear only once settled, finishing with 20s eyes-off-screen far gaze.'}
-            </p>
-          </div>
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[hsl(var(--background))] text-[hsl(var(--foreground))]">
+      {/* SINGLE 48px ULTRA-QUIET EDITORIAL TOP BAR */}
+      <header className="z-30 flex h-12 shrink-0 items-center justify-between gap-4 border-b border-[hsl(var(--border)/0.75)] bg-[hsl(var(--background)/0.92)] px-4 backdrop-blur-md sm:px-6">
+        {/* Left: Brand + Quiet Secondary Links */}
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={resetToNeutral}
+            className="flex cursor-pointer items-center gap-2 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:outline-none"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icon.svg" alt="" aria-hidden="true" className="h-6 w-6 rounded-md" />
+            <span className="text-sm font-semibold tracking-tight">{t('brandName')}</span>
+          </button>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="lg"
-              onClick={togglePlayPause}
-              data-testid="btn-start-routine"
-              className="gap-2 rounded-2xl px-5 shadow-[var(--shadow-md)]"
+          <span className="hidden h-3.5 w-px bg-[hsl(var(--border))] sm:inline-block" aria-hidden="true" />
+
+          <nav className="hidden items-center gap-4 text-xs font-medium text-[hsl(var(--muted-foreground))] sm:flex" aria-label={t('navLabel')}>
+            <button
+              type="button"
+              onClick={() => setBriefDrawerOpen(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 transition-colors hover:text-[hsl(var(--foreground))]"
             >
-              {isRunning ? (
-                <>
-                  <Pause className="h-4 w-4" aria-hidden="true" />
-                  <span>{isZh ? '暂停放松' : 'Pause Break'}</span>
-                </>
-              ) : status === 'paused' ? (
-                <>
-                  <Play className="h-4 w-4" aria-hidden="true" />
-                  <span>{isZh ? '继续本轮' : 'Resume'}</span>
-                </>
-              ) : (
-                <>
-                  <Play className="h-4 w-4" aria-hidden="true" />
-                  <span>{isZh ? '开始 3 分钟放松' : 'Start 3-Min Break'}</span>
-                </>
-              )}
-            </Button>
-
-            <Button
-              variant={companionActive ? 'secondary' : 'outline'}
-              size="default"
-              onClick={() => void toggleCompanion()}
-              title={
-                pipSupported
-                  ? isZh
-                    ? '弹出置顶小窗，每 30 分钟温柔提醒一次'
-                    : 'Open floating Picture-in-Picture reminder pill'
-                  : isZh
-                    ? '在标签页标题中显示柔和倒计时提醒'
-                    : 'Show gentle break countdown in browser tab title'
-              }
-              className="gap-1.5 rounded-2xl"
-            >
-              <PictureInPicture2 className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {companionActive
-                  ? `${isZh ? '微休提醒' : 'Timer'} ${formatClock(companionSecondsLeft)}`
-                  : isZh
-                    ? '桌面微休小窗'
-                    : 'Break Timer'}
-              </span>
-            </Button>
-
+              <Newspaper className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{isZh ? `今日简报 (${activeItems.length})` : `Briefs (${activeItems.length})`}</span>
+            </button>
             <Link
               href="/guide"
-              className="inline-flex h-9 items-center gap-1.5 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--surface-subtle)/0.7)] px-3.5 text-xs font-semibold text-[hsl(var(--foreground))] transition-colors hover:border-[hsl(var(--primary)/0.4)] hover:text-[hsl(var(--primary))]"
+              className="inline-flex items-center gap-1.5 transition-colors hover:text-[hsl(var(--foreground))]"
             >
               <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isZh ? '科学指南' : 'Science Guide'}</span>
+              <span>{t('navGuide')}</span>
             </Link>
-          </div>
+            <Link
+              href="/about"
+              className="transition-colors hover:text-[hsl(var(--foreground))]"
+            >
+              {t('navAbout')}
+            </Link>
+          </nav>
         </div>
 
-        {/* Non-blocking, compact first-time safety notice (< 10% viewport height) */}
-        {!prefs.safetyNoticeDismissed && (
-          <div
-            role="note"
-            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[hsl(var(--primary)/0.22)] bg-[hsl(var(--primary)/0.06)] px-3.5 py-2 text-xs text-[hsl(var(--foreground))]"
-          >
-            <div className="flex items-center gap-2 leading-relaxed">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-[hsl(var(--primary))]" aria-hidden="true" />
-              <span>
-                {isZh
-                  ? '坐直沉肩，全程缓慢无痛；如有头晕、手麻或疼痛请立即按 Esc 停止。非医疗建议。'
-                  : 'Sit tall, drop shoulders, and stay strictly pain-free. Press Esc anytime if dizzy or uncomfortable. Not medical advice.'}{' '}
-                <Link
-                  href="/guide#red-flags"
-                  className="font-semibold text-[hsl(var(--primary))] underline-offset-2 hover:underline"
-                >
-                  {isZh ? '查看红旗警示' : 'Red flags'}
-                </Link>
-              </span>
-            </div>
+        {/* Center: Hairline 5-Segment Interactive Stepper */}
+        <div
+          className="hidden items-center gap-1.5 md:flex"
+          role="group"
+          aria-label={isZh ? '微休息阶段进度' : 'Micro-break stages'}
+        >
+          {mainPhases.map((block) => {
+            const isCurrent = status !== 'idle' && frame.phase === block.id
+            const isDone = status !== 'idle' && elapsedSec >= block.startSec + block.durationSec
+            const fillPct = isDone
+              ? 100
+              : isCurrent
+                ? Math.round(
+                    Math.min(1, Math.max(0, (elapsedSec - block.startSec) / block.durationSec)) *
+                      100
+                  )
+                : 0
+            return (
+              <button
+                key={block.id}
+                type="button"
+                onClick={() => jumpToPhase(block.id)}
+                title={block.title[language]}
+                aria-label={block.title[language]}
+                className="group flex cursor-pointer flex-col items-center gap-1 px-1 py-1.5 focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:outline-none"
+              >
+                <span className="block h-[3px] w-9 overflow-hidden rounded-full bg-[hsl(var(--border))] transition-colors group-hover:bg-[hsl(var(--muted-foreground)/0.45)]">
+                  <span
+                    className="block h-full bg-[hsl(var(--primary))] transition-[width] duration-200 ease-linear"
+                    style={{ width: `${fillPct}%` }}
+                  />
+                </span>
+              </button>
+            )
+          })}
+          {status !== 'idle' && !showCompleteScreen && (
+            <span className="ml-1.5 font-mono text-[11px] tabular-nums text-[hsl(var(--muted-foreground))]">
+              {formatClock(Math.max(0, TOTAL_ROUTINE_SECONDS - elapsedSec))}
+            </span>
+          )}
+        </div>
+
+        {/* Right: Quiet Utility Controls (Settings + Fullscreen + Lang + Theme) */}
+        <div className="flex items-center gap-0.5">
+          {companionActive && (
             <button
               type="button"
-              onClick={() => updatePrefs({ safetyNoticeDismissed: true })}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--card))] hover:text-[hsl(var(--foreground))]"
+              onClick={() => setSettingsOpen(true)}
+              className="mr-1 hidden cursor-pointer items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px] tabular-nums text-[hsl(var(--primary))] transition-colors hover:bg-[hsl(var(--accent))] sm:inline-flex"
+              title={isZh ? '距下次微休提醒' : 'Until next break reminder'}
             >
-              <span>{isZh ? '知道了' : 'Got it'}</span>
-              <X className="h-3 w-3" aria-hidden="true" />
+              <PictureInPicture2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{formatClock(companionSecondsLeft)}</span>
             </button>
+          )}
+
+          <button
+            type="button"
+            data-testid="btn-open-settings"
+            onClick={() => setSettingsOpen(true)}
+            aria-label={isZh ? '微休息参数设置' : 'Break settings'}
+            title={isZh ? '模式、倾角、屏幕校准与音效设置' : 'Mode, tilt, monitor & sound settings'}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))] focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:outline-none"
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden lg:inline">
+              {prefs.readingMode === 'scientific'
+                ? isZh
+                  ? '0° 水平'
+                  : '0° Level'
+                : `${prefs.classicTiltDeg}°`}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="btn-fullscreen"
+            onClick={() => void toggleFullscreen()}
+            aria-label={isFullscreen ? (isZh ? '退出全屏' : 'Exit fullscreen') : isZh ? '全屏专注模式' : 'Fullscreen mode'}
+            title={isFullscreen ? (isZh ? '退出全屏 (F)' : 'Exit fullscreen (F)') : isZh ? '全屏沉浸 (F)' : 'Fullscreen (F)'}
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))] focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:outline-none"
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleLanguage}
+            aria-label={t('switchLang')}
+            title={isZh ? 'Switch to English' : '切换为中文'}
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs font-medium text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))] focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:outline-none"
+          >
+            <Languages className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{isZh ? 'EN' : '中文'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={cycleTheme}
+            aria-label={t('switchTheme')}
+            title={t('switchTheme')}
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))] focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:outline-none"
+          >
+            {settings.theme === 'dark' ? (
+              <Moon className="h-4 w-4" aria-hidden="true" />
+            ) : settings.theme === 'light' ? (
+              <Sun className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Monitor className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      </header>
+
+      {/* FULL-VIEWPORT ZEN EDITORIAL FIXED-REFERENCE CANVAS (ZERO SCROLL) */}
+      <main
+        ref={stageRef}
+        data-testid="neck-lab-stage"
+        className="relative flex-1 w-full overflow-hidden"
+      >
+        {/* Subtle Architectural Corner Reference Marks (Fixed Monitor Frame, zero plastic bezel) */}
+        <div aria-hidden="true" className="pointer-events-none absolute top-4 left-4 h-3.5 w-3.5 border-t border-l border-[hsl(var(--foreground)/0.16)]" />
+        <div aria-hidden="true" className="pointer-events-none absolute top-4 right-4 h-3.5 w-3.5 border-t border-r border-[hsl(var(--foreground)/0.16)]" />
+        <div aria-hidden="true" className="pointer-events-none absolute bottom-4 left-4 h-3.5 w-3.5 border-b border-l border-[hsl(var(--foreground)/0.16)]" />
+        <div aria-hidden="true" className="pointer-events-none absolute right-4 bottom-4 h-3.5 w-3.5 border-r border-b border-[hsl(var(--foreground)/0.16)]" />
+
+        {/* IDLE / READY EDITORIAL CANVAS — Rich Multi-Item Brief Preview + Single Primary Action */}
+        {status === 'idle' && (
+          <div className="flex h-full w-full flex-col items-center justify-center px-6 pb-8">
+            <div
+              data-testid="stage-news-card"
+              data-show-reading-text="true"
+              data-tilt-deg="0"
+              className="mx-auto flex w-full max-w-3xl flex-col"
+            >
+              <div className="mb-4 flex items-center justify-between text-xs font-medium tracking-wide text-[hsl(var(--muted-foreground))]">
+                <div className="flex items-center gap-2">
+                  <span>{activeBrief?.sourceName || (isZh ? '每日 60s 简报' : 'BBC Top Stories')}</span>
+                  {activeBrief?.date && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono">{activeBrief.date}</span>
+                    </>
+                  )}
+                  {activeBrief?.lunarDate && (
+                    <span className="hidden sm:inline">· {activeBrief.lunarDate}</span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBriefDrawerOpen(true)}
+                  className="cursor-pointer font-medium text-[hsl(var(--primary))] underline-offset-4 hover:underline"
+                >
+                  {isZh ? `查看全部 ${activeItems.length} 条 →` : `All ${activeItems.length} stories →`}
+                </button>
+              </div>
+
+              <ol className="divide-y divide-[hsl(var(--border)/0.75)] border-y border-[hsl(var(--border)/0.75)]">
+                {currentBatch.map(({ item, displayNum }) => (
+                  <li key={item.id} className="flex items-baseline gap-3.5 py-3.5 text-left">
+                    <span className="w-6 shrink-0 font-mono text-xs font-semibold tabular-nums text-[hsl(var(--primary))]">
+                      {String(displayNum).padStart(2, '0')}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[clamp(17px,1.55vw,21px)] leading-[1.45] font-semibold tracking-[-0.01em] text-[hsl(var(--foreground))]">
+                        {item.title}
+                      </p>
+                      {item.description && (
+                        <p className="mt-1 text-xs leading-relaxed text-[hsl(var(--muted-foreground))] sm:text-sm">
+                          {item.description}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+                <p className="text-xs text-[hsl(var(--muted-foreground))]">
+                  {isZh
+                    ? '慢转头 · 深层颈肌 · 20 秒离屏远眺 · 快捷键 Space 开始 / F 全屏'
+                    : 'Gentle turns · Deep neck stability · 20s far gaze · Space start / F fullscreen'}
+                </p>
+                <Button
+                  size="lg"
+                  data-testid="btn-start-routine"
+                  onClick={() => startRoutine(0)}
+                  className="h-11 gap-2 rounded-full px-7 text-sm font-semibold shadow-[var(--shadow-md)]"
+                >
+                  <Play className="h-4 w-4" aria-hidden="true" />
+                  <span>{isZh ? '开始 3 分钟放松' : 'Start 3-Min Break'}</span>
+                </Button>
+              </div>
+            </div>
+
+            {/* Quiet Bottom Reference Strip on Idle */}
+            <div className="absolute right-6 bottom-4 left-6 flex items-center justify-between text-[11px] text-[hsl(var(--muted-foreground))]">
+              <span className="truncate">
+                {isZh
+                  ? '基于 Mayo Clinic · Cleveland Clinic · NHS · AOA 公开指南（非医疗建议）'
+                  : 'Grounded in Mayo Clinic · Cleveland Clinic · NHS · AOA (not medical advice)'}
+              </span>
+              <span className="hidden shrink-0 font-mono sm:inline">v{packageJson.version}</span>
+            </div>
           </div>
         )}
-      </section>
 
-      {/* Unified Lab Controls Bar: Mode Switch + Display Calibration + Sound */}
-      <section
-        aria-label={isZh ? '微休息舞台参数控制' : 'Routine stage controls'}
-        className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[hsl(var(--border)/0.85)] bg-[hsl(var(--card)/0.86)] px-3.5 py-2.5 shadow-[var(--shadow-sm)]"
-      >
-        {/* Reading Mode A/B Switch */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label={isZh ? '阅读与对比模式' : 'Reading mode comparison'}
-            className="inline-flex rounded-xl bg-[hsl(var(--surface-subtle))] p-1"
-          >
-            <button
-              type="button"
-              data-testid="mode-scientific"
-              onClick={() => updatePrefs({ readingMode: 'scientific' })}
-              className={cn(
-                'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
-                prefs.readingMode === 'scientific'
-                  ? 'bg-[hsl(var(--card))] text-[hsl(var(--primary))] shadow-[var(--shadow-sm)]'
-                  : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-              )}
-            >
-              {isZh ? '科学默认 · 0° 水平读' : 'Scientific · 0° Level'}
-            </button>
-            <button
-              type="button"
-              data-testid="mode-classic-tilt"
-              onClick={() => updatePrefs({ readingMode: 'classic_tilt' })}
-              className={cn(
-                'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors',
-                prefs.readingMode === 'classic_tilt'
-                  ? 'bg-[hsl(var(--card))] text-[hsl(var(--secondary))] shadow-[var(--shadow-sm)]'
-                  : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-              )}
-            >
-              {isZh
-                ? `经典倾斜 · ${prefs.classicTiltDeg}° 对比`
-                : `Classic Tilt · ${prefs.classicTiltDeg}°`}
-            </button>
-          </div>
-
-          {prefs.readingMode === 'classic_tilt' && (
-            <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[hsl(var(--secondary)/0.28)] bg-[hsl(var(--secondary)/0.06)] px-3 py-1.5 text-xs">
-              <span className="font-semibold text-[hsl(var(--foreground))]">
-                {isZh ? '静态倾角' : 'Tilt'}
+        {/* ACTIVE ROUTINE VIEW */}
+        {status !== 'idle' && !showFarGazeScreen && !showCompleteScreen && (
+          <>
+            {/* Whisper-Quiet Top Center Cue Line (Zero Pill Box) */}
+            <div className="absolute top-5 right-6 left-6 z-20 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
+              <span className="text-xs font-semibold text-[hsl(var(--primary))]">
+                {activeExercise.name[language].split('（')[0].split('(')[0].trim()}
               </span>
-              <div className="w-24">
-                <Slider
-                  min={10}
-                  max={20}
-                  step={1}
-                  aria-label={isZh ? '经典倾斜角度 10 到 20 度' : 'Classic tilt angle 10 to 20 degrees'}
-                  value={[prefs.classicTiltDeg]}
-                  onValueChange={([val]) => {
-                    if (typeof val === 'number') updatePrefs({ classicTiltDeg: val })
-                  }}
-                />
-              </div>
-              <span className="font-mono font-bold tabular-nums text-[hsl(var(--secondary))]">
-                {prefs.classicTiltDeg}°
+              <span aria-hidden="true" className="text-[hsl(var(--border))]">/</span>
+              <span className="text-sm font-medium text-[hsl(var(--foreground))]">
+                {frame.cueText[language]}
               </span>
-              {prefs.classicTiltDeg > 15 && (
-                <span className="text-[11px] text-amber-700 dark:text-amber-400">
-                  {isZh ? '>15° 眼动负担偏大' : '>15° adds eye load'}
+              {frame.repLabel && (
+                <span className="font-mono text-xs tabular-nums text-[hsl(var(--muted-foreground))]">
+                  {frame.repLabel}
                 </span>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  updatePrefs({ block3Exercise: 'lateral_flexion' })
-                  jumpToPhase('block3')
-                }}
-                className="cursor-pointer rounded-lg bg-[hsl(var(--secondary))] px-2 py-0.5 text-[11px] font-semibold text-[hsl(var(--secondary-foreground))] transition-opacity hover:opacity-90"
-              >
-                {isZh ? '直达侧倾体验' : 'Try Side Tilt'}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Display Size EOR Preset + Sound Toggle */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label={isZh ? '显示器尺寸校准' : 'Monitor size EOR calibration'}
-            className="inline-flex items-center rounded-xl bg-[hsl(var(--surface-subtle))] p-1 text-xs"
-          >
-            {(
-              [
-                { id: 'laptop', icon: Laptop, zh: '13–16" 笔记', en: '13–16"' },
-                { id: 'desktop', icon: Monitor, zh: '22–27" 标准', en: '22–27"' },
-                { id: 'ultrawide', icon: MonitorSmartphone, zh: '32"+ 宽屏', en: '32"+' },
-              ] as const
-            ).map((preset) => {
-              const Icon = preset.icon
-              const active = effectivePreset === preset.id
-              return (
+              {primarySource && (
                 <button
-                  key={preset.id}
                   type="button"
-                  onClick={() => updatePrefs({ displayPreset: preset.id })}
-                  title={
-                    preset.id === 'laptop'
-                      ? isZh
-                        ? '小屏增强主动转头口令'
-                        : 'Stronger nose-turn cues for compact screens'
-                      : preset.id === 'ultrawide'
-                        ? isZh
-                          ? '超宽屏自动钳制在 OSHA <35° 安全视域'
-                          : 'Clamps width within OSHA <35° safe gaze range'
-                        : isZh
-                          ? '标准桌面显示器黄金偏心（约 20°–24°）'
-                          : 'Standard 22–27" desktop EOR calibration'
-                  }
-                  className={cn(
-                    'inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition-colors',
-                    active
-                      ? 'bg-[hsl(var(--card))] font-semibold text-[hsl(var(--foreground))] shadow-[var(--shadow-sm)]'
-                      : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
-                  )}
+                  data-testid="authority-badge-btn"
+                  onClick={() => openCitationFor(activeExerciseId)}
+                  className="cursor-pointer text-xs text-[hsl(var(--muted-foreground))] underline decoration-[hsl(var(--border))] underline-offset-4 transition-colors hover:text-[hsl(var(--primary))] hover:decoration-[hsl(var(--primary))]"
                 >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{isZh ? preset.zh : preset.en}</span>
+                  {primarySource.shortOrg[language]}
                 </button>
-              )
-            })}
-          </div>
+              )}
+              {frame.phase === 'block3' && (
+                <button
+                  type="button"
+                  data-testid="btn-replace-block3"
+                  onClick={handleReplaceBlock3}
+                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[hsl(var(--primary))] underline-offset-4 hover:underline"
+                >
+                  <Repeat2 className="h-3 w-3" aria-hidden="true" />
+                  <span>{isZh ? '换一个' : 'Replace'}</span>
+                </button>
+              )}
+            </div>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              const next = !prefs.soundEnabled
-              updatePrefs({ soundEnabled: next })
-              if (next) {
-                soundCues.unlock()
-                soundCues.playStageCue()
-              }
-            }}
-            aria-label={
-              prefs.soundEnabled
-                ? isZh
-                  ? '关闭轻柔提示音'
-                  : 'Mute gentle audio chimes'
-                : isZh
-                  ? '开启轻柔提示音'
-                  : 'Enable gentle audio chimes'
-            }
-            title={
-              isZh
-                ? '20 秒离屏远眺与阶段切换的轻柔 Web Audio 提示音'
-                : 'Gentle synthesized chimes for eyes-off-screen 20s far gaze'
-            }
-            className="h-8 gap-1.5 rounded-xl px-2.5 text-xs font-semibold"
-          >
-            {prefs.soundEnabled ? (
+            {/* Subtle Left / Right Rotation Ghost Guides (hide occupied slot once card settles) */}
+            {frame.phase === 'rotation' && (
               <>
-                <Volume2 className="h-4 w-4 text-[hsl(var(--primary))]" aria-hidden="true" />
-                <span className="hidden sm:inline">{isZh ? '提示音开' : 'Chimes On'}</span>
-              </>
-            ) : (
-              <>
-                <VolumeX className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />
-                <span className="hidden sm:inline">{isZh ? '已静音' : 'Muted'}</span>
+                {!(frame.showReadingText && frame.directionCue === 'left') && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      width: `${leftSlotGeom.cardWidth}px`,
+                      height: `${Math.min(340, leftSlotGeom.maxCardHeight)}px`,
+                      left: '50%',
+                      top: '50%',
+                      transform: `translate3d(calc(-50% + ${leftSlotGeom.offsetX}px), calc(-50% + ${leftSlotGeom.offsetY}px), 0)`,
+                    }}
+                    className={cn(
+                      'pointer-events-none absolute z-[2] flex flex-col items-center justify-center rounded-2xl border border-dashed transition-colors duration-300',
+                      frame.directionCue === 'left'
+                        ? 'border-[hsl(var(--primary)/0.45)] text-[hsl(var(--primary))]'
+                        : 'border-[hsl(var(--border)/0.65)] text-[hsl(var(--muted-foreground)/0.45)]'
+                    )}
+                  >
+                    <ArrowLeft className="h-5 w-5" />
+                    <span className="mt-1.5 text-xs font-medium">
+                      {effectivePreset === 'laptop'
+                        ? isZh
+                          ? '鼻尖转向左框外缘'
+                          : 'Nose toward left bezel'
+                        : isZh
+                          ? '左侧停留位'
+                          : 'Left anchor'}
+                    </span>
+                  </div>
+                )}
+
+                {!(frame.showReadingText && frame.directionCue === 'right') && (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      width: `${rightSlotGeom.cardWidth}px`,
+                      height: `${Math.min(340, rightSlotGeom.maxCardHeight)}px`,
+                      left: '50%',
+                      top: '50%',
+                      transform: `translate3d(calc(-50% + ${rightSlotGeom.offsetX}px), calc(-50% + ${rightSlotGeom.offsetY}px), 0)`,
+                    }}
+                    className={cn(
+                      'pointer-events-none absolute z-[2] flex flex-col items-center justify-center rounded-2xl border border-dashed transition-colors duration-300',
+                      frame.directionCue === 'right'
+                        ? 'border-[hsl(var(--primary)/0.45)] text-[hsl(var(--primary))]'
+                        : 'border-[hsl(var(--border)/0.65)] text-[hsl(var(--muted-foreground)/0.45)]'
+                    )}
+                  >
+                    <ArrowRight className="h-5 w-5" />
+                    <span className="mt-1.5 text-xs font-medium">
+                      {effectivePreset === 'laptop'
+                        ? isZh
+                          ? '鼻尖转向右框外缘'
+                          : 'Nose toward right bezel'
+                        : isZh
+                          ? '右侧停留位'
+                          : 'Right anchor'}
+                    </span>
+                  </div>
+                )}
               </>
             )}
-          </Button>
-        </div>
-      </section>
 
-      {/* Interactive 5-Step Routine Phase Stepper */}
-      <div className="shn-scroll-fade-x flex items-center gap-1.5 pb-0.5">
-        {ROUTINE_BLOCKS.filter((b) => b.id !== 'prep').map((block) => {
-          const isCurrent = status !== 'idle' && frame.phase === block.id
-          const isDone =
-            status !== 'idle' && elapsedSec >= block.startSec + block.durationSec
-          const customBlock3Label =
-            block.id === 'block3' && prefs.block3Exercise !== 'lateral_flexion'
-              ? isZh
-                ? `④ ${EXERCISE_BY_ID[prefs.block3Exercise].name.zh.split('（')[0]}`
-                : `4. ${EXERCISE_BY_ID[prefs.block3Exercise].name.en.split('(')[0].trim()}`
-              : block.shortLabel[language]
-
-          return (
-            <button
-              key={block.id}
-              type="button"
-              onClick={() => jumpToPhase(block.id)}
-              className={cn(
-                'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
-                isCurrent
-                  ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))] shadow-[var(--shadow-sm)]'
-                  : isDone
-                    ? 'border-[hsl(var(--primary)/0.3)] bg-[hsl(var(--card))] text-[hsl(var(--foreground))]'
-                    : 'border-[hsl(var(--border))] bg-[hsl(var(--card)/0.7)] text-[hsl(var(--muted-foreground))] hover:border-[hsl(var(--primary)/0.35)] hover:text-[hsl(var(--foreground))]'
-              )}
-            >
-              {isDone && (
-                <CheckCircle2 className="h-3.5 w-3.5 text-[hsl(var(--primary))]" aria-hidden="true" />
-              )}
-              <span>{customBlock3Label}</span>
-            </button>
-          )
-        })}
-
-        <div className="ml-auto hidden shrink-0 items-center gap-2 text-xs text-[hsl(var(--muted-foreground))] md:flex">
-          <span className="font-mono tabular-nums">
-            {isZh ? '剩余' : 'Left'} {formatClock(remainingTotalSec)}
-          </span>
-          {prefersReducedMotion && (
-            <Badge variant="outline" className="text-[10px]">
-              {isZh ? '已遵循系统减少动态效果' : 'Reduced motion active'}
-            </Badge>
-          )}
-        </div>
-      </div>
-
-      {/* ARCHITECTURAL FIXED-REFERENCE MONITOR STAGE (never rotates as a whole) */}
-      <div className={cn('mx-auto w-full', stageMaxWidthClass)}>
-        <div
-          ref={stageRef}
-          data-testid="neck-lab-stage"
-          className="relative h-[clamp(490px,62vh,620px)] w-full overflow-hidden rounded-3xl border border-[hsl(var(--border)/0.95)] bg-[radial-gradient(ellipse_at_50%_40%,hsl(var(--card))_0%,hsl(var(--surface-subtle))_100%)] shadow-[var(--shadow-lg)]"
-        >
-          {/* Top hairline routine progress */}
-          <div
-            className="absolute inset-x-0 top-0 z-30 h-1 bg-[hsl(var(--border)/0.45)]"
-            aria-hidden="true"
-          >
-            <div
-              className="h-full bg-gradient-to-r from-[hsl(var(--primary))] to-[hsl(var(--secondary))] transition-[width] duration-200 ease-linear"
-              style={{ width: `${Math.round(frame.progressRatio * 100)}%` }}
-            />
-          </div>
-
-          {/* Fixed architectural corner calibration crosshairs (NEVER move — fixed frame of reference) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-3.5 left-3.5 z-10 h-5 w-5 border-t-2 border-l-2 border-[hsl(var(--primary)/0.28)]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-3.5 right-3.5 z-10 h-5 w-5 border-t-2 border-r-2 border-[hsl(var(--primary)/0.28)]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-3.5 left-3.5 z-10 h-5 w-5 border-b-2 border-l-2 border-[hsl(var(--primary)/0.28)]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute right-3.5 bottom-3.5 z-10 h-5 w-5 border-r-2 border-b-2 border-[hsl(var(--primary)/0.28)]"
-          />
-
-          {/* Subtle center vertical plumb reference hairline */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-12 left-1/2 z-0 w-px -translate-x-1/2 border-l border-dashed border-[hsl(var(--border)/0.55)]"
-          />
-
-          {/* Top Floating Stage HUD Pill */}
-          {!showFarGazeScreen && !showCompleteScreen && (
-            <div className="absolute top-4 right-4 left-4 z-20 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex max-w-full items-center gap-2.5 rounded-2xl border border-[hsl(var(--border)/0.85)] bg-[hsl(var(--card)/0.92)] px-3.5 py-1.5 shadow-[var(--shadow-sm)] backdrop-blur-md">
-                <span className="shrink-0 rounded-lg bg-[hsl(var(--primary)/0.12)] px-2 py-0.5 text-[11px] font-bold text-[hsl(var(--primary))]">
-                  {status === 'idle'
-                    ? isZh
-                      ? '准备就绪'
-                      : 'Ready'
-                    : activeExercise.name[language].split('（')[0].split('(')[0].trim()}
-                </span>
-                <span className="truncate text-xs font-semibold text-[hsl(var(--foreground))] sm:text-sm">
-                  {status === 'idle'
-                    ? isZh
-                      ? '点击「开始 3 分钟放松」或按 Space 键启动（可随时按 Esc 回正）'
-                      : 'Click "Start 3-Min Break" or press Space (Esc anytime to level)'
-                    : frame.cueText[language]}
-                </span>
-                {status !== 'idle' && frame.repLabel && (
-                  <span className="hidden shrink-0 rounded-md bg-[hsl(var(--surface-subtle))] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[hsl(var(--muted-foreground))] sm:inline">
-                    {frame.repLabel}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                {frame.phase === 'block3' && status !== 'idle' && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    data-testid="btn-replace-block3"
-                    onClick={handleReplaceBlock3}
-                    className="h-8 gap-1.5 rounded-xl bg-[hsl(var(--card)/0.92)] text-xs font-semibold backdrop-blur-md"
-                  >
-                    <Repeat2 className="h-3.5 w-3.5 text-[hsl(var(--secondary))]" aria-hidden="true" />
-                    <span>{isZh ? '换一个动作' : 'Replace'}</span>
-                  </Button>
-                )}
-
-                {primarySource && (
-                  <button
-                    type="button"
-                    data-testid="authority-badge-btn"
-                    onClick={() => openCitationFor(activeExerciseId)}
-                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-[hsl(var(--primary)/0.3)] bg-[hsl(var(--card)/0.92)] px-2.5 text-xs font-semibold text-[hsl(var(--primary))] shadow-[var(--shadow-sm)] backdrop-blur-md transition-colors hover:bg-[hsl(var(--primary)/0.08)]"
-                    title={isZh ? '点击查看该动作的权威医学出处与常见错误' : 'View official clinical citation & safety cues'}
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{primarySource.shortOrg[language]}</span>
-                    <Info className="h-3 w-3 opacity-75" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Ghost Side Anchor Slots during Neck Rotation phase */}
-          {status !== 'idle' && frame.phase === 'rotation' && (
-            <>
+            {/* Quiet Breathing Hairline Ring (Chin Tuck / Scapular / Shrug) */}
+            {showBreathingHalo && (
               <div
                 aria-hidden="true"
                 style={{
-                  width: `${leftSlotGeom.cardWidth}px`,
-                  height: `${Math.min(200, leftSlotGeom.maxCardHeight)}px`,
+                  width: `${Math.min(geom.cardWidth + 36, stageSize.width - 40)}px`,
+                  height: `${Math.min(geom.maxCardHeight + 36, stageSize.height - 140)}px`,
                   left: '50%',
                   top: '50%',
-                  transform: `translate3d(calc(-50% + ${leftSlotGeom.offsetX}px), calc(-50% + ${leftSlotGeom.offsetY}px), 0)`,
+                  transform: `translate3d(calc(-50% + ${geom.offsetX}px), calc(-50% + ${geom.offsetY}px), 0) scale(${
+                    prefersReducedMotion ? 1 : frame.breathPhase === 'exhale' ? 1.03 : 0.99
+                  })`,
                 }}
                 className={cn(
-                  'pointer-events-none absolute z-[2] flex flex-col items-center justify-center rounded-3xl border-2 border-dashed transition-colors duration-300',
-                  frame.directionCue === 'left'
-                    ? 'border-[hsl(var(--primary)/0.55)] bg-[hsl(var(--primary)/0.05)] text-[hsl(var(--primary))]'
-                    : 'border-[hsl(var(--border)/0.65)] text-[hsl(var(--muted-foreground)/0.55)]'
+                  'pointer-events-none absolute z-[3] rounded-[22px] border transition-[transform,border-color] duration-700 ease-out',
+                  frame.breathPhase === 'exhale'
+                    ? 'border-[hsl(var(--primary)/0.42)]'
+                    : 'border-[hsl(var(--border)/0.55)]'
                 )}
-              >
-                <ArrowLeft className="mb-1 h-5 w-5" />
-                <span className="text-xs font-bold">
-                  {effectivePreset === 'laptop'
-                    ? isZh
-                      ? '← 鼻尖转向左框外缘'
-                      : '← Nose to left bezel'
-                    : isZh
-                      ? '左侧停稳读字区'
-                      : 'Left reading anchor'}
-                </span>
-              </div>
+              />
+            )}
 
-              <div
-                aria-hidden="true"
-                style={{
-                  width: `${rightSlotGeom.cardWidth}px`,
-                  height: `${Math.min(200, rightSlotGeom.maxCardHeight)}px`,
-                  left: '50%',
-                  top: '50%',
-                  transform: `translate3d(calc(-50% + ${rightSlotGeom.offsetX}px), calc(-50% + ${rightSlotGeom.offsetY}px), 0)`,
-                }}
-                className={cn(
-                  'pointer-events-none absolute z-[2] flex flex-col items-center justify-center rounded-3xl border-2 border-dashed transition-colors duration-300',
-                  frame.directionCue === 'right'
-                    ? 'border-[hsl(var(--primary)/0.55)] bg-[hsl(var(--primary)/0.05)] text-[hsl(var(--primary))]'
-                    : 'border-[hsl(var(--border)/0.65)] text-[hsl(var(--muted-foreground)/0.55)]'
-                )}
-              >
-                <ArrowRight className="mb-1 h-5 w-5" />
-                <span className="text-xs font-bold">
-                  {effectivePreset === 'laptop'
-                    ? isZh
-                      ? '鼻尖转向右框外缘 →'
-                      : 'Nose to right bezel →'
-                    : isZh
-                      ? '右侧停稳读字区'
-                      : 'Right reading anchor'}
-                </span>
-              </div>
-            </>
-          )}
-
-          {/* Extended-Exhale Breathing Halo during Chin Tuck / Scapular / Shrug */}
-          {showBreathingHalo && (
+            {/* SETTLED EDITORIAL READING CARD / TRANSITION CUE (Spacious multi-item digest, zero slicing) */}
             <div
-              aria-hidden="true"
-              style={{
-                width: `${Math.min(geom.cardWidth + 44, stageSize.width - 40)}px`,
-                height: `${Math.min(geom.maxCardHeight + 40, stageSize.height - 156)}px`,
-                left: '50%',
-                top: '50%',
-                transform: `translate3d(calc(-50% + ${geom.offsetX}px), calc(-50% + ${geom.offsetY}px), 0) scale(${
-                  prefersReducedMotion
-                    ? 1
-                    : frame.breathPhase === 'exhale'
-                      ? 1.04
-                      : 0.98
-                })`,
-              }}
-              className={cn(
-                'pointer-events-none absolute z-[3] rounded-[2rem] border-2 transition-[transform,border-color,background-color] duration-700 ease-in-out',
-                frame.breathPhase === 'exhale'
-                  ? 'border-[hsl(var(--primary)/0.45)] bg-[hsl(var(--primary)/0.05)]'
-                  : 'border-[hsl(var(--secondary)/0.25)] bg-[hsl(var(--secondary)/0.02)]'
-              )}
-            />
-          )}
-
-          {/* CORE NEWS / TRANSITION CARD (Compositor-only transform + zero-clip geometry) */}
-          {!showFarGazeScreen && !showCompleteScreen && (
-            <div
-              ref={cardMeasureRef}
               data-testid="stage-news-card"
-              data-show-reading-text={String(status === 'idle' ? true : frame.showReadingText)}
+              data-show-reading-text={String(frame.showReadingText)}
               data-tilt-deg={String(effectiveTilt)}
               style={{
                 width: `${geom.cardWidth}px`,
@@ -1223,462 +1091,654 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
                 transform: `translate3d(calc(-50% + ${geom.offsetX}px), calc(-50% + ${geom.offsetY}px), 0) rotate(${effectiveTilt}deg)`,
               }}
               className={cn(
-                'absolute z-10 overflow-hidden rounded-3xl border bg-[hsl(var(--card))] p-5 shadow-[var(--shadow-lg)] sm:p-6',
+                'absolute z-10 overflow-y-auto rounded-2xl border bg-[hsl(var(--card))] px-6 py-5 sm:px-7 sm:py-6',
                 prefersReducedMotion
                   ? ''
-                  : 'transition-[transform,border-color,box-shadow] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                status !== 'idle' && !frame.showReadingText
-                  ? 'border-[hsl(var(--primary)/0.45)] bg-[hsl(var(--card)/0.96)]'
-                  : 'border-[hsl(var(--border)/0.95)]'
+                  : 'transition-[transform,border-color] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                !frame.showReadingText
+                  ? 'border-[hsl(var(--primary)/0.38)]'
+                  : 'border-[hsl(var(--border))]'
               )}
             >
-              {status !== 'idle' && !frame.showReadingText ? (
-                /* HARD SAFETY INVARIANT: Zero readable body news text during movement/transition */
-                <div className="flex flex-col items-center justify-center py-4 text-center">
-                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))]">
+              {!frame.showReadingText ? (
+                /* HARD SAFETY INVARIANT: Strictly zero body news text during movement/transition */
+                <div className="flex flex-col items-center justify-center py-6 text-center">
+                  <div className="mb-3 text-[hsl(var(--primary))]">
                     {frame.directionCue === 'left' ? (
-                      <ArrowLeft className="h-6 w-6" aria-hidden="true" />
+                      <ArrowLeft className="h-7 w-7" aria-hidden="true" />
                     ) : frame.directionCue === 'right' ? (
-                      <ArrowRight className="h-6 w-6" aria-hidden="true" />
+                      <ArrowRight className="h-7 w-7" aria-hidden="true" />
                     ) : frame.directionCue === 'down' ? (
-                      <ArrowDown className="h-6 w-6" aria-hidden="true" />
+                      <ArrowDown className="h-7 w-7" aria-hidden="true" />
                     ) : (
                       <RotateCcw className="h-6 w-6" aria-hidden="true" />
                     )}
                   </div>
-                  <p className="text-base font-bold text-[hsl(var(--foreground))] sm:text-lg">
+                  <p className="text-base font-semibold text-[hsl(var(--foreground))] sm:text-lg">
                     {frame.cueText[language]}
                   </p>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">
+                  <p className="mt-1.5 text-xs text-[hsl(var(--muted-foreground))]">
                     {frame.subCueText[language]}
                   </p>
-                  <span className="mt-3 rounded-full bg-[hsl(var(--surface-subtle))] px-3 py-1 font-mono text-xs font-bold tabular-nums text-[hsl(var(--primary))]">
+                  <span className="mt-3 font-mono text-xs font-semibold tabular-nums text-[hsl(var(--primary))]">
                     {frame.countdownSec}s
                   </span>
                 </div>
               ) : (
-                /* SETTLED STATIC READING CARD (or Idle Ready Preview) */
-                <div className="flex flex-col justify-between gap-2.5 text-left">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="secondary" className="text-[11px]">
-                        {currentNews.source}
-                      </Badge>
-                      {status !== 'idle' && effectiveTilt !== 0 && (
-                        <Badge variant="outline" className="font-mono text-[10px]">
+                /* CRISP SETTLED MULTI-ITEM EDITORIAL DIGEST */
+                <div className="flex flex-col gap-3 text-left">
+                  <div className="flex items-center justify-between gap-2 border-b border-[hsl(var(--border)/0.65)] pb-2.5 text-xs text-[hsl(var(--muted-foreground))]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium text-[hsl(var(--foreground))]">
+                        {activeBrief?.sourceName || (isZh ? '每日 60s 简报' : 'BBC Top Stories')}
+                      </span>
+                      <span className="font-mono text-[11px]">
+                        {currentBatch[0]?.displayNum}–{currentBatch[currentBatch.length - 1]?.displayNum} / {activeItems.length}
+                      </span>
+                      {effectiveTilt !== 0 && (
+                        <span className="font-mono text-[11px] font-semibold text-[hsl(var(--primary))]">
                           {effectiveTilt > 0 ? `+${effectiveTilt}°` : `${effectiveTilt}°`}
-                        </Badge>
+                        </span>
                       )}
-                      {status !== 'idle' && showBreathingHalo && (
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                            frame.breathPhase === 'exhale'
-                              ? 'bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))]'
-                              : 'bg-[hsl(var(--surface-subtle))] text-[hsl(var(--muted-foreground))]'
-                          )}
-                        >
+                      {showBreathingHalo && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[hsl(var(--primary))]">
                           <Wind className="h-3 w-3" aria-hidden="true" />
                           {frame.breathPhase === 'exhale'
                             ? isZh
                               ? `慢呼气保持 ${frame.countdownSec}s`
-                              : `Slow exhale · ${frame.countdownSec}s`
+                              : `Slow exhale ${frame.countdownSec}s`
                             : isZh
                               ? `轻吸气放松 ${frame.countdownSec}s`
-                              : `Inhale & relax · ${frame.countdownSec}s`}
+                              : `Inhale & soften ${frame.countdownSec}s`}
                         </span>
                       )}
                     </div>
-                    {currentNews.url && (
-                      <a
-                        href={currentNews.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[hsl(var(--muted-foreground))] transition-colors hover:text-[hsl(var(--primary))]"
-                      >
-                        <span>{isZh ? '原文' : 'Link'}</span>
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </a>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setManualBatchShift((prev) => prev + 1)}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-xs font-medium text-[hsl(var(--muted-foreground))] transition-colors hover:text-[hsl(var(--primary))]"
+                    >
+                      <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                      <span>{isZh ? '换一批' : 'Next'}</span>
+                    </button>
                   </div>
 
-                  <h2 className="line-clamp-3 text-lg leading-snug font-bold tracking-tight text-[hsl(var(--foreground))] sm:text-xl">
-                    {currentNews.title}
-                  </h2>
-
-                  {currentNews.description && (
-                    <p className="line-clamp-2 text-xs leading-relaxed text-[hsl(var(--muted-foreground))] sm:text-sm">
-                      {currentNews.description}
-                    </p>
-                  )}
-
-                  {status === 'idle' && (
-                    <div className="mt-1 flex items-center justify-between border-t border-[hsl(var(--border)/0.7)] pt-2.5 text-xs text-[hsl(var(--muted-foreground))]">
-                      <span>
-                        {isZh
-                          ? '全流程约 2 分 53 秒 · 共 4 段动作 + 20 秒远眺'
-                          : '2m 53s total · 4 guided drills + 20s far gaze'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => startRoutine(0)}
-                        className="cursor-pointer font-semibold text-[hsl(var(--primary))] hover:underline"
-                      >
-                        {isZh ? '立即开始 →' : 'Start now →'}
-                      </button>
-                    </div>
-                  )}
+                  <ol className="divide-y divide-[hsl(var(--border)/0.6)]">
+                    {currentBatch.map(({ item, displayNum }) => (
+                      <li key={`${item.id}-${displayNum}`} className="flex items-start justify-between gap-3 py-2.5 first:pt-0.5 last:pb-0">
+                        <div className="flex items-baseline gap-2.5">
+                          <span className="w-5 shrink-0 font-mono text-xs font-semibold tabular-nums text-[hsl(var(--primary))]">
+                            {String(displayNum).padStart(2, '0')}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[clamp(16px,1.45vw,19px)] leading-[1.52] font-medium text-[hsl(var(--foreground))]">
+                              {item.title}
+                            </p>
+                            {item.description && (
+                              <p className="mt-1 text-xs leading-relaxed text-[hsl(var(--muted-foreground))] sm:text-[13px]">
+                                {item.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        {item.url && (
+                          <a
+                            href={item.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={isZh ? '阅读原文' : 'Open story'}
+                            className="mt-1 shrink-0 text-[hsl(var(--muted-foreground))] transition-colors hover:text-[hsl(var(--primary))]"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          </a>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
                 </div>
               )}
             </div>
-          )}
 
-          {/* 20-SECOND TRUE EYES-OFF-SCREEN FAR GAZE SCREEN (Zero news text!) */}
-          {showFarGazeScreen && (
-            <div
-              data-testid="far-gaze-screen"
-              className="absolute inset-0 z-25 flex flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_35%,hsl(160_55%_94%)_0%,hsl(204_75%_95%)_100%)] px-6 text-center dark:bg-[radial-gradient(circle_at_50%_35%,hsl(170_35%_12%)_0%,hsl(222_42%_9%)_100%)]"
-            >
-              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[hsl(var(--primary)/0.14)] text-[hsl(var(--primary))]">
-                <Eye className="h-7 w-7" aria-hidden="true" />
-              </div>
-              <h2 className="max-w-xl text-2xl font-bold tracking-tight text-[hsl(var(--foreground))] sm:text-3xl">
-                {isZh
-                  ? '视线离开屏幕，望向 6 米以外'
-                  : 'Look 6 meters (20 ft) away from your screen'}
-              </h2>
-              <p className="mt-2.5 max-w-lg text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
-                {isZh
-                  ? '看看窗外建筑、绿植或房间尽头，自然多眨几次眼。不用盯着倒计时，结束时会响起轻柔和弦提示音。'
-                  : 'Gaze out a window or across the room and blink naturally. No need to watch a timer—a gentle chime will call you back.'}
-              </p>
-
-              {/* Soft low-glare progress bar & subtle seconds indicator */}
-              <div className="mt-6 flex flex-col items-center gap-2">
-                <div className="h-1.5 w-48 overflow-hidden rounded-full bg-[hsl(var(--primary)/0.15)]">
-                  <div
-                    className="h-full bg-[hsl(var(--primary)/0.65)] transition-[width] duration-300"
-                    style={{ width: `${Math.round(frame.breathProgress * 100)}%` }}
-                  />
-                </div>
-                <span className="font-mono text-sm font-medium tabular-nums text-[hsl(var(--muted-foreground))]">
-                  {frame.countdownSec}s · {prefs.soundEnabled ? (isZh ? '结束将响轻柔提示音' : 'Audio chime armed') : isZh ? '当前已静音' : 'Muted'}
-                </span>
+            {/* QUIET BOTTOM UTILITY BAR (Borderless, directly on paper canvas) */}
+            <div className="absolute right-6 bottom-4 left-6 z-20 flex items-center justify-between gap-4">
+              {/* Bottom-left: Minimal vector posture guide */}
+              <div className="hidden sm:block">
+                <PostureFigureSvg
+                  pose={frame.pose}
+                  language={language}
+                  reducedMotion={prefersReducedMotion}
+                />
               </div>
 
-              <div className="mt-6 flex items-center gap-2.5">
+              {/* Bottom-center: Calm inline playback + hold countdown */}
+              <div className="mx-auto flex items-center gap-2 sm:mx-0">
                 <button
                   type="button"
-                  onClick={() => openCitationFor('far_gaze_blink')}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[hsl(var(--primary)/0.3)] bg-[hsl(var(--card)/0.8)] px-3 py-1 text-xs font-semibold text-[hsl(var(--primary))]"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{isZh ? 'AOA 20-20-20 依据' : 'AOA 20-20-20 Source'}</span>
-                </button>
-                <Button variant="ghost" size="sm" onClick={skipCurrentBlock} className="rounded-full text-xs">
-                  {isZh ? '提前完成' : 'Finish early'}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* COMPLETION & 3-SECOND LOCAL FEEL CHECK SCREEN (Zero anxiety scores) */}
-          {showCompleteScreen && (
-            <div
-              data-testid="routine-complete-screen"
-              className="absolute inset-0 z-25 flex flex-col items-center justify-center overflow-y-auto bg-[hsl(var(--card)/0.96)] px-6 py-6 text-center backdrop-blur-md"
-            >
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[hsl(var(--primary)/0.14)] text-[hsl(var(--primary))]">
-                <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
-              </div>
-              <h2 className="text-2xl font-bold tracking-tight">
-                {isZh ? '太棒了，给脖子放完了一个 3 分钟小假' : 'Nice work — 3-minute break complete'}
-              </h2>
-              <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-[hsl(var(--muted-foreground))] sm:text-sm">
-                {isZh
-                  ? '本轮已完成左右慢转头、深层颈肌与肩胛激活、侧倾放松与 20 秒离屏远眺。'
-                  : 'You completed gentle neck turns, deep neck & scapular activation, side release, and a 20s eyes-off-screen reset.'}
-              </p>
-
-              {/* 3-Second Non-Anxiety Local Feel Check */}
-              <div className="mt-4 w-full max-w-md rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--surface-subtle)/0.6)] p-4">
-                <div className="text-xs font-semibold text-[hsl(var(--foreground))]">
-                  {isZh
-                    ? `这轮「${prefs.readingMode === 'scientific' ? '科学 0° 水平' : `经典 ${prefs.classicTiltDeg}° 倾斜`}」感觉如何？（仅保存在本机）`
-                    : `How did "${prefs.readingMode === 'scientific' ? '0° Scientific' : `${prefs.classicTiltDeg}° Classic Tilt`}" feel? (Local only)`}
-                </div>
-                <div className="mt-2.5 flex flex-wrap justify-center gap-2">
-                  {(
-                    [
-                      { id: 'relieved', zh: '😌 轻松多了', en: '😌 Felt relieved' },
-                      { id: 'neutral', zh: '🙂 差不多', en: '🙂 About the same' },
-                      { id: 'tight', zh: '🫧 偏紧，下次更轻柔', en: '🫧 Felt tight' },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => handleFeelVote(opt.id)}
-                      className={cn(
-                        'cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors',
-                        votedThisRound === opt.id
-                          ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
-                          : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--foreground))] hover:border-[hsl(var(--primary)/0.45)]'
-                      )}
-                    >
-                      {isZh ? opt.zh : opt.en}
-                    </button>
-                  ))}
-                </div>
-
-                {feelSummary.total > 0 && (
-                  <div className="mt-3 border-t border-[hsl(var(--border)/0.75)] pt-2.5 text-[11px] text-[hsl(var(--muted-foreground))]">
-                    {isZh
-                      ? `本机体感记录：水平模式 ${feelSummary.scientific.relieved}/${feelSummary.scientific.total} 次轻松 · 倾斜模式 ${feelSummary.classicTilt.relieved}/${feelSummary.classicTilt.total} 次轻松`
-                      : `Your local comfort log: 0° Level ${feelSummary.scientific.relieved}/${feelSummary.scientific.total} relieved · Classic Tilt ${feelSummary.classicTilt.relieved}/${feelSummary.classicTilt.total} relieved`}
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                <Button onClick={() => startRoutine(0)} className="gap-1.5 rounded-2xl">
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  <span>{isZh ? '再来一轮' : 'Run Again'}</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    updatePrefs({
-                      readingMode:
-                        prefs.readingMode === 'scientific' ? 'classic_tilt' : 'scientific',
-                    })
-                    resetToNeutral()
-                  }}
-                  className="rounded-2xl"
-                >
-                  {prefs.readingMode === 'scientific'
-                    ? isZh
-                      ? '切换经典 15° 模式对比'
-                      : 'Compare Classic 15° Mode'
-                    : isZh
-                      ? '切回科学 0° 水平模式'
-                      : 'Switch to 0° Scientific Mode'}
-                </Button>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setFullBriefOpen(true)
-                    resetToNeutral()
-                  }}
-                  className="rounded-2xl"
-                >
-                  {isZh ? '展开今日全部简报' : 'Read Full Brief'}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Bottom-Left Dual-View Posture Illustration */}
-          {!showFarGazeScreen && !showCompleteScreen && (
-            <div className="absolute bottom-3.5 left-4 z-20 hidden sm:block">
-              <PostureFigureSvg
-                pose={status === 'idle' ? 'neutral' : frame.pose}
-                language={language}
-                reducedMotion={prefersReducedMotion}
-              />
-            </div>
-          )}
-
-          {/* Bottom-Right Hold Countdown + Quick Stage Actions */}
-          {!showFarGazeScreen && !showCompleteScreen && (
-            <div className="absolute right-4 bottom-3.5 z-20 flex items-center gap-2">
-              <div className="flex items-center gap-1.5 rounded-2xl border border-[hsl(var(--border)/0.85)] bg-[hsl(var(--card)/0.92)] px-2.5 py-1.5 shadow-[var(--shadow-sm)] backdrop-blur-md">
-                <Button
-                  variant={isRunning ? 'default' : 'outline'}
-                  size="icon"
-                  className="h-8 w-8 rounded-xl"
                   onClick={togglePlayPause}
-                  aria-label={isRunning ? (isZh ? '暂停' : 'Pause') : isZh ? '开始' : 'Play'}
-                  title={`${isRunning ? (isZh ? '暂停' : 'Pause') : isZh ? '开始' : 'Play'} (Space)`}
+                  aria-label={isRunning ? (isZh ? '暂停' : 'Pause') : isZh ? '继续' : 'Resume'}
+                  title={`${isRunning ? (isZh ? '暂停' : 'Pause') : isZh ? '继续' : 'Resume'} (Space)`}
+                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--foreground))] transition-colors hover:border-[hsl(var(--primary))] hover:text-[hsl(var(--primary))]"
                 >
                   {isRunning ? (
                     <Pause className="h-3.5 w-3.5" aria-hidden="true" />
                   ) : (
                     <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                </Button>
+                </button>
+                <button
+                  type="button"
+                  onClick={skipCurrentBlock}
+                  aria-label={isZh ? '跳过当前段' : 'Skip stage'}
+                  title={isZh ? '跳过当前段' : 'Skip stage'}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))]"
+                >
+                  <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={resetToNeutral}
+                  title={isZh ? '立即回正 (Esc)' : 'Level immediately (Esc)'}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))]"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  <span>Esc</span>
+                </button>
 
-                {status !== 'idle' && (
-                  <>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 rounded-xl"
-                      onClick={skipCurrentBlock}
-                      aria-label={isZh ? '跳过当前段' : 'Skip current block'}
-                      title={isZh ? '跳过当前段' : 'Skip block'}
-                    >
-                      <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 gap-1 rounded-xl px-2 text-xs font-semibold"
-                      onClick={resetToNeutral}
-                      title={isZh ? '立即回正（Esc）' : 'Level immediately (Esc)'}
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Esc</span>
-                    </Button>
-                  </>
-                )}
+                <span className="ml-2 font-mono text-xl font-semibold tabular-nums text-[hsl(var(--primary))]">
+                  {frame.countdownSec}s
+                </span>
+              </div>
 
-                <div className="border-l border-[hsl(var(--border))] pl-2.5 pr-1 text-right">
-                  <div className="font-mono text-lg leading-none font-bold tabular-nums text-[hsl(var(--primary))]">
-                    {status === 'idle' ? '2:53' : `${frame.countdownSec}s`}
-                  </div>
-                  <div className="mt-0.5 text-[10px] font-medium text-[hsl(var(--muted-foreground))]">
-                    {status === 'idle'
-                      ? isZh
-                        ? '完整微休息'
-                        : 'Full routine'
-                      : frame.subPhase === 'holding'
-                        ? isZh
-                          ? '停稳保持'
-                          : 'Settled hold'
-                        : frame.subPhase === 'relax'
-                          ? isZh
-                            ? '吸气放松'
-                            : 'Inhale relax'
-                          : isZh
-                            ? '缓慢过渡'
-                            : 'Transition'}
-                  </div>
-                </div>
+              {/* Bottom-right: Subtle sound mute + mode indicator */}
+              <div className="hidden items-center gap-2 text-xs text-[hsl(var(--muted-foreground))] sm:flex">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !prefs.soundEnabled
+                    updatePrefs({ soundEnabled: next })
+                    if (next) {
+                      soundCues.unlock()
+                      soundCues.playStageCue()
+                    }
+                  }}
+                  aria-label={prefs.soundEnabled ? (isZh ? '静音' : 'Mute') : isZh ? '开启提示音' : 'Unmute'}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))]"
+                >
+                  {prefs.soundEnabled ? (
+                    <Volume2 className="h-4 w-4 text-[hsl(var(--primary))]" aria-hidden="true" />
+                  ) : (
+                    <VolumeX className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  className="cursor-pointer rounded-md px-2 py-1 font-medium transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))]"
+                >
+                  {prefs.readingMode === 'scientific'
+                    ? isZh
+                      ? '0° 水平读'
+                      : '0° Level'
+                    : isZh
+                      ? `${prefs.classicTiltDeg}° 对比`
+                      : `${prefs.classicTiltDeg}° Tilt`}
+                </button>
               </div>
             </div>
-          )}
-        </div>
+          </>
+        )}
 
-        {/* Fixed Reference Sub-Caption */}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[hsl(var(--muted-foreground))]">
-          <span>
-            {isZh
-              ? '固定参照系 · 外框静止不动，转场隐藏正文，停稳后呈现清晰简报'
-              : 'Fixed monitor reference · Frame stays still, text hidden while moving'}
-          </span>
-          <span>
-            {isZh ? '快捷键：Space 开始/暂停 · Esc 立即回正' : 'Shortcuts: Space start/pause · Esc level immediately'}
-          </span>
-        </div>
-      </div>
+        {/* 20-SECOND TRUE EYES-OFF-SCREEN FAR GAZE SCREEN (Zero news text) */}
+        {showFarGazeScreen && (
+          <div
+            data-testid="far-gaze-screen"
+            className="absolute inset-0 z-25 flex flex-col items-center justify-center bg-[hsl(152_24%_94%)] px-6 text-center dark:bg-[hsl(168_18%_10%)]"
+          >
+            <Eye className="mb-5 h-8 w-8 text-[hsl(var(--primary))]" aria-hidden="true" />
+            <h2 className="max-w-xl text-2xl font-semibold tracking-[-0.02em] text-[hsl(var(--foreground))] sm:text-3xl">
+              {isZh ? '视线离开屏幕，望向 6 米以外' : 'Look 6 meters (20 ft) away from your screen'}
+            </h2>
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
+              {isZh
+                ? '看看窗外或房间最远处，自然多眨几次眼。结束时会响起轻柔提示音，不必盯着倒计时。'
+                : 'Gaze out a window or across the room and blink naturally. A soft chime will sound when finished.'}
+            </p>
 
-      {/* Optional Error / Fallback Notice */}
-      {briefNotice && (
-        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/8 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-300">
-          {briefNotice}
-        </div>
-      )}
-
-      {/* Collapsible Today's Full Brief (0° Static Reading via native <details>) */}
-      <section className="rounded-3xl border border-[hsl(var(--border)/0.88)] bg-[hsl(var(--card)/0.9)] shadow-[var(--shadow-sm)]">
-        <details
-          open={fullBriefOpen}
-          onToggle={(e) => setFullBriefOpen((e.currentTarget as HTMLDetailsElement).open)}
-          className="shn-details-accordion group"
-        >
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 select-none">
-            <div className="flex items-center gap-2.5">
-              <ChevronDown
-                className="h-4 w-4 shrink-0 text-[hsl(var(--primary))] transition-transform duration-200 group-open:rotate-180"
-                aria-hidden="true"
+            <div className="mt-8 h-1 w-48 overflow-hidden rounded-full bg-[hsl(var(--primary)/0.16)]">
+              <div
+                className="h-full bg-[hsl(var(--primary)/0.65)] transition-[width] duration-300"
+                style={{ width: `${Math.round(frame.breathProgress * 100)}%` }}
               />
-              <span className="text-sm font-bold text-[hsl(var(--foreground))]">
+            </div>
+            <span className="mt-2.5 font-mono text-xs tabular-nums text-[hsl(var(--muted-foreground))]">
+              {frame.countdownSec}s
+            </span>
+
+            <div className="mt-8 flex items-center gap-5 text-xs text-[hsl(var(--muted-foreground))]">
+              <button
+                type="button"
+                onClick={() => openCitationFor('far_gaze_blink')}
+                className="cursor-pointer underline decoration-[hsl(var(--border))] underline-offset-4 hover:text-[hsl(var(--primary))]"
+              >
+                AOA 20-20-20
+              </button>
+              <button
+                type="button"
+                onClick={skipCurrentBlock}
+                className="cursor-pointer hover:text-[hsl(var(--foreground))]"
+              >
+                {isZh ? '提前完成' : 'Finish early'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* SERENE COMPLETION SCREEN (Zero emoji, zero anxiety scores) */}
+        {showCompleteScreen && (
+          <div
+            data-testid="routine-complete-screen"
+            className="absolute inset-0 z-25 flex flex-col items-center justify-center bg-[hsl(var(--background))] px-6 text-center"
+          >
+            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-full border border-[hsl(var(--primary)/0.3)] text-[hsl(var(--primary))]">
+              <Check className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <h2 className="text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
+              {isZh ? '3 分钟微休息已完成' : '3-minute break complete'}
+            </h2>
+            <p className="mt-2 max-w-md text-sm text-[hsl(var(--muted-foreground))]">
+              {isZh
+                ? '这轮放松后颈肩感觉如何？（仅记录在本浏览器）'
+                : 'How did your neck feel after this round? (Saved locally only)'}
+            </p>
+
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              {(
+                [
+                  { id: 'relieved', zh: '轻松多了', en: 'Felt relieved' },
+                  { id: 'neutral', zh: '差不多', en: 'About the same' },
+                  { id: 'tight', zh: '偏紧，下次更轻柔', en: 'Felt tight' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleFeelVote(opt.id)}
+                  className={cn(
+                    'cursor-pointer rounded-full border px-4 py-1.5 text-xs font-medium transition-colors',
+                    votedThisRound === opt.id
+                      ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
+                      : 'border-[hsl(var(--border))] bg-[hsl(var(--card))] text-[hsl(var(--foreground))] hover:border-[hsl(var(--primary)/0.5)]'
+                  )}
+                >
+                  {isZh ? opt.zh : opt.en}
+                </button>
+              ))}
+            </div>
+
+            {feelSummary.total > 0 && (
+              <p className="mt-3 text-xs text-[hsl(var(--muted-foreground))]">
                 {isZh
-                  ? `展开今日完整简报（0° 静止浏览 · ${activeItems.length} 条）`
-                  : `Today’s Full Brief (0° Static Reading · ${activeItems.length} stories)`}
-              </span>
-              {activeBrief?.lunarDate && (
-                <span className="hidden text-xs text-[hsl(var(--muted-foreground))] sm:inline">
-                  {activeBrief.dayOfWeek} · {activeBrief.lunarDate}
-                </span>
-              )}
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={briefLoading}
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                void fetchBrief(language, true)
-              }}
-              className="h-8 gap-1.5 rounded-xl text-xs"
-            >
-              <RefreshCw
-                className={cn('h-3.5 w-3.5', briefLoading && 'animate-spin')}
-                aria-hidden="true"
-              />
-              <span>{briefLoading ? (isZh ? '刷新中' : 'Refreshing') : isZh ? '刷新简报' : 'Refresh'}</span>
-            </Button>
-          </summary>
-
-          <div className="border-t border-[hsl(var(--border)/0.75)] px-5 py-4">
-            {activeBrief?.tip && (
-              <div className="mb-3 rounded-2xl bg-[hsl(var(--primary)/0.07)] px-4 py-2.5 text-xs leading-relaxed text-[hsl(var(--foreground))]">
-                <span className="mr-2 font-bold text-[hsl(var(--primary))]">
-                  {isZh ? '每日微语' : 'Daily Note'}
-                </span>
-                {activeBrief.tip}
-              </div>
+                  ? `本机对比：0° 水平 ${feelSummary.scientific.relieved}/${feelSummary.scientific.total} 次轻松 · 倾斜模式 ${feelSummary.classicTilt.relieved}/${feelSummary.classicTilt.total} 次轻松`
+                  : `Local log: 0° Level ${feelSummary.scientific.relieved}/${feelSummary.scientific.total} relieved · Classic Tilt ${feelSummary.classicTilt.relieved}/${feelSummary.classicTilt.total} relieved`}
+              </p>
             )}
 
-            <ol className="divide-y divide-[hsl(var(--border)/0.65)]">
-              {activeItems.map((item, idx) => (
-                <li
-                  key={item.id}
-                  className="shn-deferred-item flex items-start justify-between gap-3 py-3 text-sm"
-                >
-                  <div className="flex items-start gap-3">
-                    <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[hsl(var(--surface-subtle))] font-mono text-[11px] font-bold text-[hsl(var(--primary))]">
-                      {idx + 1}
-                    </span>
-                    <div>
-                      <p className="font-medium leading-relaxed text-[hsl(var(--foreground))]">
-                        {item.title}
-                      </p>
-                      {item.description && (
-                        <p className="mt-1 text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">
-                          {item.description}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  {item.url && (
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--primary))]"
-                    >
-                      <span>{isZh ? '原文' : 'Read'}</span>
-                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ol>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <Button onClick={() => startRoutine(0)} className="rounded-full px-6">
+                {isZh ? '再来一轮' : 'Run Again'}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  updatePrefs({
+                    readingMode:
+                      prefs.readingMode === 'scientific' ? 'classic_tilt' : 'scientific',
+                  })
+                  resetToNeutral()
+                }}
+                className="rounded-full"
+              >
+                {prefs.readingMode === 'scientific'
+                  ? isZh
+                    ? `试试 ${prefs.classicTiltDeg}° 倾斜对比`
+                    : `Compare ${prefs.classicTiltDeg}° Tilt`
+                  : isZh
+                    ? '切回 0° 水平读'
+                    : 'Switch to 0° Level'}
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setBriefDrawerOpen(true)
+                  resetToNeutral()
+                }}
+                className="rounded-full"
+              >
+                {isZh ? '浏览今日简报' : 'Read Briefs'}
+              </Button>
+            </div>
           </div>
-        </details>
-      </section>
+        )}
+      </main>
 
-      {/* Subtle Bottom Clinical Honesty Strip */}
-      <p className="px-1 text-center text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">
-        {DISCLAIMER[language]}
-      </p>
+      {/* UNIFIED CLEAN SETTINGS DIALOG (All secondary options tucked calmly away) */}
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent
+          className="max-h-[86vh] max-w-md overflow-y-auto"
+          closeLabel={isZh ? '关闭设置' : 'Close settings'}
+        >
+          <DialogHeader>
+            <DialogTitle>{isZh ? '微休息参数设置' : 'Break Settings'}</DialogTitle>
+            <DialogDescription>
+              {isZh
+                ? '偏好仅保存在本浏览器，随时可调整对比模式与屏幕校准。'
+                : 'Saved locally in your browser. Adjust reading mode, display scale, and chimes.'}
+            </DialogDescription>
+          </DialogHeader>
 
-      {/* Authority Citation Modal */}
+          <div className="space-y-5 text-sm">
+            {/* 1. Reading Mode Switch */}
+            <div className="space-y-2.5">
+              <div className="text-xs font-semibold text-[hsl(var(--foreground))]">
+                {isZh ? '阅读与对比模式' : 'Reading Mode'}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[hsl(var(--surface-subtle))] p-1">
+                <button
+                  type="button"
+                  data-testid="mode-scientific"
+                  onClick={() => updatePrefs({ readingMode: 'scientific' })}
+                  className={cn(
+                    'cursor-pointer rounded-lg py-2 text-xs font-semibold transition-colors',
+                    prefs.readingMode === 'scientific'
+                      ? 'bg-[hsl(var(--card))] text-[hsl(var(--primary))] shadow-[var(--shadow-sm)]'
+                      : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
+                  )}
+                >
+                  {isZh ? '科学默认 · 0° 水平' : 'Scientific · 0° Level'}
+                </button>
+                <button
+                  type="button"
+                  data-testid="mode-classic-tilt"
+                  onClick={() => updatePrefs({ readingMode: 'classic_tilt' })}
+                  className={cn(
+                    'cursor-pointer rounded-lg py-2 text-xs font-semibold transition-colors',
+                    prefs.readingMode === 'classic_tilt'
+                      ? 'bg-[hsl(var(--card))] text-[hsl(var(--primary))] shadow-[var(--shadow-sm)]'
+                      : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
+                  )}
+                >
+                  {isZh
+                    ? `经典倾斜 · ${prefs.classicTiltDeg}°`
+                    : `Classic Tilt · ${prefs.classicTiltDeg}°`}
+                </button>
+              </div>
+
+              {prefs.readingMode === 'classic_tilt' && (
+                <div className="space-y-2.5 rounded-xl border border-[hsl(var(--border))] p-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[hsl(var(--muted-foreground))]">
+                      {isZh ? '静态倾斜幅度（仅侧倾停稳期生效）' : 'Static tilt (settled side-tilt only)'}
+                    </span>
+                    <span className="font-mono font-semibold tabular-nums text-[hsl(var(--primary))]">
+                      {prefs.classicTiltDeg}°
+                    </span>
+                  </div>
+                  <Slider
+                    min={10}
+                    max={20}
+                    step={1}
+                    aria-label={isZh ? '经典倾斜角度 10 到 20 度' : 'Classic tilt angle 10 to 20 degrees'}
+                    value={[prefs.classicTiltDeg]}
+                    onValueChange={([val]) => {
+                      if (typeof val === 'number') updatePrefs({ classicTiltDeg: val })
+                    }}
+                  />
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-[11px] text-[hsl(var(--muted-foreground))]">
+                      {prefs.classicTiltDeg > 15
+                        ? isZh
+                          ? '超过 15° 眼动负担偏大'
+                          : 'Above 15° adds eye load'
+                        : isZh
+                          ? '转场期始终隐藏正文'
+                          : 'Text always hidden while moving'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updatePrefs({ block3Exercise: 'lateral_flexion' })
+                        setSettingsOpen(false)
+                        jumpToPhase('block3')
+                      }}
+                      className="cursor-pointer text-xs font-semibold text-[hsl(var(--primary))] hover:underline"
+                    >
+                      {isZh ? '直达侧倾体验 →' : 'Try Side Tilt →'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 2. Display EOR Calibration */}
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-[hsl(var(--foreground))]">
+                {isZh ? '显示器尺寸校准（EOR 偏角）' : 'Monitor Calibration (EOR)'}
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[hsl(var(--surface-subtle))] p-1 text-xs">
+                {(
+                  [
+                    { id: 'laptop', icon: Laptop, zh: '13–16"', en: '13–16"' },
+                    { id: 'desktop', icon: Monitor, zh: '22–27"', en: '22–27"' },
+                    { id: 'ultrawide', icon: MonitorSmartphone, zh: '32"+', en: '32"+' },
+                  ] as const
+                ).map((preset) => {
+                  const Icon = preset.icon
+                  const active = effectivePreset === preset.id
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => updatePrefs({ displayPreset: preset.id })}
+                      className={cn(
+                        'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-1.5 font-medium transition-colors',
+                        active
+                          ? 'bg-[hsl(var(--card))] font-semibold text-[hsl(var(--foreground))] shadow-[var(--shadow-sm)]'
+                          : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
+                      )}
+                    >
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{isZh ? preset.zh : preset.en}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* 3. Swappable Block 3 Exercise */}
+            <div className="flex items-center justify-between gap-3 border-t border-[hsl(var(--border)/0.7)] pt-4">
+              <div>
+                <div className="text-xs font-semibold text-[hsl(var(--foreground))]">
+                  {isZh ? '第 4 段舒缓动作' : 'Stage 4 Release Drill'}
+                </div>
+                <div className="text-xs text-[hsl(var(--muted-foreground))]">
+                  {EXERCISE_BY_ID[prefs.block3Exercise].name[language]}
+                </div>
+              </div>
+              <Button variant="outline" size="sm" onClick={handleReplaceBlock3} className="gap-1.5 rounded-lg text-xs">
+                <Repeat2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isZh ? '换一个' : 'Swap'}</span>
+              </Button>
+            </div>
+
+            {/* 4. Audio Chimes & Desktop PiP Companion */}
+            <div className="space-y-3 border-t border-[hsl(var(--border)/0.7)] pt-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-semibold text-[hsl(var(--foreground))]">
+                    {isZh ? '轻柔 Web Audio 提示音' : 'Gentle Web Audio Chimes'}
+                  </div>
+                  <div className="text-xs text-[hsl(var(--muted-foreground))]">
+                    {isZh ? '用于 20 秒离屏远眺起止，不必偷瞄屏幕' : 'Signals 20s far gaze start & finish'}
+                  </div>
+                </div>
+                <Switch
+                  checked={prefs.soundEnabled}
+                  onCheckedChange={(checked) => {
+                    updatePrefs({ soundEnabled: checked })
+                    if (checked) {
+                      soundCues.unlock()
+                      soundCues.playStageCue()
+                    }
+                  }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-semibold text-[hsl(var(--foreground))]">
+                    {isZh ? '桌面微休提醒小窗（每 30 分钟）' : 'Floating Break Timer (30 min)'}
+                  </div>
+                  <div className="text-xs text-[hsl(var(--muted-foreground))]">
+                    {pipSupported
+                      ? isZh
+                        ? '弹出置顶小胶囊，到点一键唤回'
+                        : 'Always-on-top Picture-in-Picture pill'
+                      : isZh
+                        ? '在浏览器标签页标题温和倒计时'
+                        : 'Gentle countdown in browser tab title'}
+                  </div>
+                </div>
+                <Button
+                  variant={companionActive ? 'secondary' : 'outline'}
+                  size="sm"
+                  onClick={() => void toggleCompanion()}
+                  className="rounded-lg text-xs"
+                >
+                  {companionActive ? (isZh ? '关闭' : 'Stop') : isZh ? '开启' : 'Start'}
+                </Button>
+              </div>
+            </div>
+
+            {/* Quiet Safety Footnote & Quick Links inside Settings */}
+            <div className="space-y-2 border-t border-[hsl(var(--border)/0.7)] pt-3 text-[11px] leading-relaxed text-[hsl(var(--muted-foreground))]">
+              <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[hsl(var(--foreground))] sm:hidden">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettingsOpen(false)
+                    setBriefDrawerOpen(true)
+                  }}
+                  className="cursor-pointer underline underline-offset-4"
+                >
+                  {isZh ? `今日简报 (${activeItems.length})` : `Briefs (${activeItems.length})`}
+                </button>
+                <Link
+                  href="/guide"
+                  onClick={() => setSettingsOpen(false)}
+                  className="underline underline-offset-4"
+                >
+                  {t('navGuide')}
+                </Link>
+                <Link
+                  href="/about"
+                  onClick={() => setSettingsOpen(false)}
+                  className="underline underline-offset-4"
+                >
+                  {t('navAbout')}
+                </Link>
+              </div>
+              <p>
+                {DISCLAIMER[language]}{' '}
+                <Link
+                  href="/guide#red-flags"
+                  onClick={() => setSettingsOpen(false)}
+                  className="font-medium text-[hsl(var(--primary))] underline underline-offset-2"
+                >
+                  {isZh ? '查看红旗警示' : 'Red flags'}
+                </Link>
+              </p>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* EDITORIAL FULL BRIEF READER DIALOG (0° Static List on Demand) */}
+      <Dialog open={briefDrawerOpen} onOpenChange={setBriefDrawerOpen}>
+        <DialogContent
+          className="max-h-[85vh] max-w-2xl overflow-y-auto"
+          closeLabel={isZh ? '关闭简报列表' : 'Close briefs'}
+        >
+          <DialogHeader>
+            <div className="flex items-center justify-between gap-3 pr-7">
+              <div>
+                <DialogTitle>
+                  {activeBrief?.sourceName || (isZh ? '每日 60s 简报' : 'BBC Top Stories')}
+                </DialogTitle>
+                <DialogDescription>
+                  {activeBrief?.date || ''}
+                  {activeBrief?.lunarDate ? ` · ${activeBrief.dayOfWeek} · ${activeBrief.lunarDate}` : ''}
+                </DialogDescription>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={briefLoading}
+                onClick={() => void refreshBrief()}
+                className="gap-1.5 rounded-lg text-xs"
+              >
+                <RefreshCw className={cn('h-3.5 w-3.5', briefLoading && 'animate-spin')} aria-hidden="true" />
+                <span>{briefLoading ? (isZh ? '刷新中' : 'Loading') : isZh ? '刷新' : 'Refresh'}</span>
+              </Button>
+            </div>
+          </DialogHeader>
+
+          {briefNotice && (
+            <p className="mb-3 rounded-lg bg-[hsl(var(--surface-subtle))] px-3 py-2 text-xs text-[hsl(var(--muted-foreground))]">
+              {briefNotice}
+            </p>
+          )}
+
+          {activeBrief?.tip && (
+            <p className="mb-4 rounded-xl bg-[hsl(var(--surface-subtle))] px-4 py-3 text-xs leading-relaxed text-[hsl(var(--foreground))]">
+              {activeBrief.tip}
+            </p>
+          )}
+
+          <ol className="divide-y divide-[hsl(var(--border)/0.75)]">
+            {activeItems.map((item, idx) => (
+              <li key={item.id} className="flex items-start justify-between gap-3 py-3 text-sm">
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 w-5 shrink-0 font-mono text-xs text-[hsl(var(--muted-foreground))]">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <div>
+                    <p className="leading-relaxed font-medium text-[hsl(var(--foreground))]">
+                      {item.title}
+                    </p>
+                    {item.description && (
+                      <p className="mt-1 text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">
+                        {item.description}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {item.url && (
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-xs text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                )}
+              </li>
+            ))}
+          </ol>
+        </DialogContent>
+      </Dialog>
+
+      {/* AUTHORITY CITATION DIALOG */}
       <SourceCitationDialog
         exerciseId={citationExerciseId}
         language={language}

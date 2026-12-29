@@ -160,6 +160,28 @@ export function AppShell({ children }: { children: ReactNode }) {
         ? t('themeLight')
         : t('themeSystem')
 
+  // Homepage (`/`) is a pure 100dvh full-viewport Zen canvas with its own unified 48px bar.
+  if (pathname === '/') {
+    return (
+      <>
+        <RuntimeRecovery />
+        <a
+          href="#main-content"
+          className="sr-only fixed top-3 left-3 z-[100] rounded-lg bg-[hsl(var(--primary))] px-3.5 py-2 text-sm font-medium text-[hsl(var(--primary-foreground))] focus:not-sr-only focus:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"
+        >
+          {t('skipToContent')}
+        </a>
+        <div
+          id="main-content"
+          tabIndex={-1}
+          className="h-dvh w-full overflow-hidden bg-[hsl(var(--background))] text-[hsl(var(--foreground))] focus:outline-none"
+        >
+          {children}
+        </div>
+      </>
+    )
+  }
+
   return (
     <>
       <RuntimeRecovery />

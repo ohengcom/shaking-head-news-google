@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) with
 ### Changed & Released
 
 - **Desktop Neck Lab v2 Production Release (`2026.12.29`)**: Promoted the Desktop Neck Lab v2 release (`/` fixed-reference micro-break stage, `/guide` bilingual Science Guide, `GET /api/brief?lang=zh|en`, Web Audio gentle chimes, Document Picture-in-Picture companion) to standard CalVer `2026.12.29`.
+- **Zen Editorial 100dvh Full-Viewport Distillation & Multi-Item Reading Cards**: Distilled `/` into a zero-scroll `100dvh` warm editorial paper canvas (light `#F8F7F3` / dark `#121417`) with a single 48px top bar (brand + brief drawer + `/guide` + hairline 5-segment progress + Settings dialog + True Fullscreen `F` mode + language/theme), eliminating stacked Hero/control chrome and occupied ghost-slot double borders; expanded each settled reading card into a spacious multi-item digest (3–4 Chinese 60s items or 2 BBC stories with summaries, plus one-click `换一批 / Next`) with symmetric rotated bounding-box geometry up to `20°` and zero text clipping.
 - **Documentation & Operations Alignment**: Updated `README.md`, `CHANGELOG.md`, `scripts/prepare-standalone.mjs`, and `docs/GOOGLE_BEST_PRACTICES.md` with verified `tensile-bindery-s4flp` / `shn-google` (`us-east1`, `nodejs24`) Cloud Run & `shn-google-db` Firestore operational details.
 
 ## [2026.12.28+v2] - 2026-12-28 (Desktop Neck Lab v2)

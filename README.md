@@ -79,7 +79,7 @@ cd .next/standalone
 
 - `GET /healthz` / `GET /api/healthz`：返回 `{ "ok": true, "service": "shaking-head-news-google" }`
 - `GET /api/brief?lang=zh|en`：Desktop Neck Lab v2 双语简报接口；`zh` 优先拉取自托管 `60s` Worker 并静默回退静态镜像，`en` 经严格 SSRF 校验拉取 BBC Top Stories RSS 并静默回退 NPR Top News RSS（最多 12 条，支持 `?refresh=1` 与 30s 刷新冷却）
-- `/`：Desktop Neck Lab v2 桌面 3 分钟微休息舞台（含 0° 静止完整简报折叠区）
+- `/`：Desktop Neck Lab v2 `100dvh` 极简纸感全视口无滚动画布（单条 48px 顶栏 + 设置抽屉 + 今日简报阅读抽屉 + `F` 一键真全屏模式）
 - `/guide`：中英双语《科学放松指南 / The Science Behind》（原则、4 禁忌、5 红旗、工位自检、7 动作全库与 20 篇官方文献）
 - `/about`：关于与技术栈说明
 - 兼容保留路由（未暴露在主导航，底层代码与测试完整保留）：`GET /api/home`、`GET /api/board/[key]`、`POST /api/rss/fetch`、`/stats`、`/settings`

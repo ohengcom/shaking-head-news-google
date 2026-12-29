@@ -206,10 +206,10 @@ export async function openPipCompanion(
       labelEl.textContent =
         state.language === 'zh'
           ? state.isDue
-            ? '🌿 微休息时间到'
+            ? '微休息时间到'
             : '桌面颈眼微休息'
           : state.isDue
-            ? '🌿 Time for a break'
+            ? 'Time for a break'
             : 'Desktop Neck Break'
     }
     if (timeEl) {

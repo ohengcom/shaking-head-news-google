@@ -23,75 +23,73 @@
   :root {
     color-scheme: light;
 
-    /* Editorial Soft UI Evolution — Light Mode (WCAG AA compliant) */
-    --background: 210 38% 97.5%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --surface-subtle: 210 34% 95%;
+    /* Zen Editorial Paper — Warm, calm low-glare reading ground (WCAG AA/AAA) */
+    --background: 45 24% 96.5%;
+    --foreground: 40 9% 11%;
+    --card: 45 30% 99.2%;
+    --card-foreground: 40 9% 11%;
+    --surface-subtle: 43 18% 92.8%;
 
-    /* Brand Emerald (4.7:1+ contrast on white text) & Trust Blue */
-    --primary: 160 84% 28%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 217 88% 46%;
+    /* Restrained Botanical Sage-Emerald (6.0:1+ on white) & Muted Slate Blue */
+    --primary: 161 61% 26%;
+    --primary-foreground: 45 30% 99%;
+    --secondary: 215 48% 38%;
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 210 34% 94%;
-    --muted-foreground: 215 18% 40%;
-    --accent: 210 34% 93%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 72% 45%;
+    --muted: 43 16% 91.5%;
+    --muted-foreground: 42 7% 38%;
+    --accent: 43 18% 91%;
+    --accent-foreground: 40 9% 11%;
+    --destructive: 0 64% 44%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 214 28% 88%;
-    --input: 214 28% 84%;
-    --ring: 160 84% 28%;
+    --border: 42 15% 86%;
+    --input: 42 14% 82%;
+    --ring: 161 61% 26%;
 
-    /* Soft UI Layered Shadows — Light Mode */
-    --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.05);
-    --shadow-md: 0 4px 10px -2px rgb(15 23 42 / 0.06), 0 2px 4px -2px rgb(15 23 42 / 0.04);
-    --shadow-lg: 0 12px 28px -6px rgb(15 23 42 / 0.08), 0 4px 10px -4px rgb(15 23 42 / 0.05);
-    --shadow-hover: 0 10px 22px -6px rgb(15 23 42 / 0.1), 0 4px 8px -4px rgb(15 23 42 / 0.05);
+    /* Subtle single-layer elevation tokens */
+    --shadow-sm: 0 1px 2px 0 rgb(28 27 24 / 0.04);
+    --shadow-md: 0 6px 20px -6px rgb(28 27 24 / 0.07);
+    --shadow-lg: 0 18px 42px -16px rgb(28 27 24 / 0.11);
+    --shadow-hover: 0 10px 24px -8px rgb(28 27 24 / 0.09);
 
-    /* Accessible Scrollbar Tokens (thumb >= 3:1 vs track & surface) */
-    --scrollbar-thumb: #64748b;
-    --scrollbar-track: #edf2f7;
+    --scrollbar-thumb: #8c887d;
+    --scrollbar-track: #f1efe9;
   }
 
   .dark {
     color-scheme: dark;
 
-    /* Editorial Soft UI Evolution — Deep Slate Dark Mode */
-    --background: 222 47% 6%;
-    --foreground: 210 40% 96%;
-    --card: 221 36% 10.5%;
-    --card-foreground: 210 40% 96%;
-    --surface-subtle: 220 32% 14%;
+    /* Zen Editorial Ink — Calm low-glare warm charcoal */
+    --background: 216 14% 8%;
+    --foreground: 45 14% 93%;
+    --card: 216 13% 11.2%;
+    --card-foreground: 45 14% 93%;
+    --surface-subtle: 216 12% 14.5%;
 
-    --primary: 160 74% 46%;
-    --primary-foreground: 222 47% 6%;
-    --secondary: 217 88% 66%;
-    --secondary-foreground: 222 47% 6%;
+    --primary: 159 48% 53%;
+    --primary-foreground: 216 14% 8%;
+    --secondary: 214 58% 66%;
+    --secondary-foreground: 216 14% 8%;
 
-    --muted: 218 28% 16%;
-    --muted-foreground: 215 20% 66%;
-    --accent: 218 28% 19%;
-    --accent-foreground: 210 40% 96%;
-    --destructive: 0 68% 54%;
+    --muted: 216 11% 16%;
+    --muted-foreground: 42 7% 62%;
+    --accent: 216 12% 18%;
+    --accent-foreground: 45 14% 93%;
+    --destructive: 0 62% 54%;
     --destructive-foreground: 210 40% 98%;
 
-    --border: 217 26% 20%;
-    --input: 217 26% 24%;
-    --ring: 160 74% 46%;
+    --border: 216 11% 20%;
+    --input: 216 11% 24%;
+    --ring: 159 48% 53%;
 
-    /* Soft UI Layered Shadows — Dark Mode */
-    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.28), inset 0 1px 0 0 rgb(255 255 255 / 0.03);
-    --shadow-md: 0 6px 16px -4px rgb(0 0 0 / 0.42), inset 0 1px 0 0 rgb(255 255 255 / 0.04);
-    --shadow-lg: 0 16px 36px -8px rgb(0 0 0 / 0.55), inset 0 1px 0 0 rgb(255 255 255 / 0.05);
-    --shadow-hover: 0 12px 26px -6px rgb(0 0 0 / 0.52), inset 0 1px 0 0 rgb(255 255 255 / 0.06);
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.25);
+    --shadow-md: 0 8px 24px -8px rgb(0 0 0 / 0.42);
+    --shadow-lg: 0 22px 48px -18px rgb(0 0 0 / 0.56);
+    --shadow-hover: 0 12px 26px -8px rgb(0 0 0 / 0.48);
 
-    --scrollbar-thumb: #94a3b8;
-    --scrollbar-track: #0f172a;
+    --scrollbar-thumb: #6f747d;
+    --scrollbar-track: #14171c;
   }
 
   html {
@@ -107,11 +105,6 @@
     font-family: var(--font-sans);
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
-    background-image:
-      radial-gradient(60rem 28rem at 12% -6%, hsl(var(--primary) / 0.075), transparent 62%),
-      radial-gradient(52rem 24rem at 92% -8%, hsl(var(--secondary) / 0.065), transparent 60%);
-    background-attachment: scroll;
-    background-repeat: no-repeat;
   }
 
   * {
