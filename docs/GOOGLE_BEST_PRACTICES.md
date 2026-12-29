@@ -260,3 +260,8 @@ Google 运行 Next.js 有两条官方路径：**Firebase App Hosting** 和 **Clo
    - **Cloud Run 限流 IP 解析**：`X-Forwarded-For` 由 Google Front End 将真实客户端 IP 追加在最右侧，服务端 `getClientIpKey()` 取最右侧分段以防伪造请求头绕过单 IP 限流。
    - **SSRF 与本机开发 Fake-IP 兼容**：字面量 `198.18.0.0/15` URL 在所有环境严格拦截；DNS 解析结果在 Cloud Run（`K_SERVICE`）与 `CI` 严格拦截 `198.18.0.0/15`，仅本机开发兼容 TUN Fake-IP 代理。
    - **全频道 `60s.oheng.com/v3` 对齐与 CI**：全部 11 个数据通道（`60s`、`ai-news?all=true` 与 9 个热榜含 `bili`/`quark`/`history`/`it-news`）统一优先自托管 Worker 并兼容 `HOT_LIST_API_BASE_URL` / `HOT_LIST_API_KEY` 别名；GitHub Actions CI 对齐 `pnpm` 11。
+
+7. **2026-12-29 Desktop Neck Lab v2 升级与运维核查**：
+   - **产品与路由升级（`v2026.12.29`）**：首页 `/` 升级为面向固定电脑显示器的 3 分钟循证微休息舞台（`src/components/lab/neck-lab-stage.tsx` + `src/lib/routine-engine.ts` 状态机硬约束转场隐藏正文 + 旋转外接盒零裁切几何数学）；新增独立中英双语权威指南页 `/guide`（7 动作、4 禁忌、5 红旗、工位自检与 20 篇 HTTPS 文献）与双语简报接口 `GET /api/brief?lang=zh|en`（中文 60s Worker + 静态镜像兜底；英文 BBC Top Stories RSS + NPR Top News RSS 兜底，复用 SSRF 防护与 15 分钟缓存）；顶栏精简为 `/`、`/guide`、`/about`，原有 `/stats`、`/settings`、`/api/home`、`/api/board/[key]`、`/api/rss/fetch` 与 `firestore.rules` 资产完整保留。
+   - **零插件体验增强**：内置零资源 Web Audio API 合成提示音（服务 20 秒离屏远眺）与可选 Document Picture-in-Picture 悬浮微休小窗（降级 `document.title` 倒计时），全部个人偏好与无焦虑体感微投票仅存本机 `localStorage`。
+   - **Cloud Run 与 Firestore 实测核查（账号 `fofzez@gmail.com` / 项目 `tensile-bindery-s4flp`）**：确认 `shn-google`（`us-east1`，`nodejs24`，`max=1`，`--no-cpu-boost`，`--no-build --run-upload`）已注入全部 6 个 `NEXT_PUBLIC_FIREBASE_*` 与 `SIXTY_S_WORKER_BASE_URL`；若需直连受 WAF 保护的 `60s.oheng.com/v3`（而非静默回退 `jsdelivr`），需补充注入服务端环境变量 `SIXTY_S_WORKER_API_KEY`；命名 Firestore 数据库 `shn-google-db` 运行于 `us-east1`（`FIRESTORE_NATIVE` / `ENTERPRISE` / `freeTier: true`）。

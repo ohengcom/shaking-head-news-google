@@ -87,7 +87,7 @@ cd .next/standalone
 
 ## 版本与变更记录
 
-- 当前版本：`2026.12.28+v2`（Desktop Neck Lab v2；与 Vercel 版、Cloudflare 版保持 `YYYY.MM.DD` 日历版本前缀，详见 [CHANGELOG.md](./CHANGELOG.md)）
+- 当前版本：`2026.12.29`（Desktop Neck Lab v2；与 Vercel 版、Cloudflare 版统一采用 `YYYY.MM.DD` 日历版本号，详见 [CHANGELOG.md](./CHANGELOG.md)）
 
 ## License
 
@@ -98,5 +98,6 @@ MPL-2.0（与 Shaking Head News 既有开源版本一致；热榜解析思路参
 
 - 主入口：https://shn-news.cloud.run
 - 默认地址：https://shn-google-148192223707.us-east1.run.app
+- Cloud Run 服务：`shn-google`（项目 `tensile-bindery-s4flp`、区域 `us-east1`、运行时 `nodejs24`、`--no-build --run-upload --max=1 --no-cpu-boost`）
 - 健康检查接口：`/api/healthz`（注意 `*.run.app` 根路径 `/healthz` 为 Google 前端保留返回 404）
-- 认证与数据库：Firebase Authentication Google Sign-In + 命名 Firestore 数据库 `shn-google-db`（规则见 `firestore.rules`，环境变量 `NEXT_PUBLIC_FIREBASE_DATABASE_ID` 指定）。
+- 认证与数据库：Firebase Authentication Google Sign-In + 命名 Firestore 数据库 `shn-google-db`（Enterprise 引擎免费层 `freeTier: true`，规则见 `firestore.rules`，环境变量 `NEXT_PUBLIC_FIREBASE_DATABASE_ID` 指定）。

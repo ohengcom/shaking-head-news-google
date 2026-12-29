@@ -4,6 +4,13 @@ All notable changes to **Shaking Head News (Google Cloud Edition)** will be docu
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) with Calendar Versioning (`YYYY.MM.DD`), aligned with the Vercel and Cloudflare editions.
 
+## [2026.12.29] - 2026-12-29
+
+### Changed & Released
+
+- **Desktop Neck Lab v2 Production Release (`2026.12.29`)**: Promoted the Desktop Neck Lab v2 release (`/` fixed-reference micro-break stage, `/guide` bilingual Science Guide, `GET /api/brief?lang=zh|en`, Web Audio gentle chimes, Document Picture-in-Picture companion) to standard CalVer `2026.12.29`.
+- **Documentation & Operations Alignment**: Updated `README.md`, `CHANGELOG.md`, `scripts/prepare-standalone.mjs`, and `docs/GOOGLE_BEST_PRACTICES.md` with verified `tensile-bindery-s4flp` / `shn-google` (`us-east1`, `nodejs24`) Cloud Run & `shn-google-db` Firestore operational details.
+
 ## [2026.12.28+v2] - 2026-12-28 (Desktop Neck Lab v2)
 
 ### Added
