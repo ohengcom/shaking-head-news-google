@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "main-affinity-2tpdm",
+    "production": "main-affinity-2tpdm"
+  }
+}
