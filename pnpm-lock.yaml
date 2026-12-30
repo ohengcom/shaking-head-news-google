@@ -8,6 +8,15 @@ importers:
 
   .:
     dependencies:
+      '@fontsource-variable/noto-sans':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource-variable/noto-sans-sc':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource/ibm-plex-mono':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource/manrope':
         specifier: ^5.3.2
         version: 5.3.2
@@ -501,6 +510,15 @@ packages:
 
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
+
+  '@fontsource-variable/noto-sans-sc@6.0.1':
+    resolution: {integrity: sha512-r0MRzKz3oF4+Owc1/Pc5mI6H/gMBL/TW8qWmdqhiSPuXmS1F+t4lAz5VpuXD9y/F7BOvqAglnDIK8JY+KOrJlA==}
+
+  '@fontsource-variable/noto-sans@6.0.1':
+    resolution: {integrity: sha512-zl/s0uTGqGF5ghyVh0wxO8ERn2qj5i0DM8dJ4+G4ciSMFQm9V07HaqdXyvz3wsl+13D3yTeDycVtX1janVz2Ng==}
+
+  '@fontsource/ibm-plex-mono@6.0.1':
+    resolution: {integrity: sha512-toZqdB27XPNgxVFgI9Tb+plJW+bYpppIKFObbFZCG31Vf5RC3e5xvRK1n7vxTTVGf3Z7qfHvFmTZ/GaawWpY5w==}
 
   '@fontsource/manrope@5.3.2':
     resolution: {integrity: sha512-XoKwTV3pk08nYlKOwqAIbKeqVUvAy5pmnZU2QzV4L7Jg1V9oyhGeXK23/+OeW80BEdmssChwp+uw1Tl2FGtJDQ==}
@@ -3965,6 +3983,12 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.13': {}
+
+  '@fontsource-variable/noto-sans-sc@6.0.1': {}
+
+  '@fontsource-variable/noto-sans@6.0.1': {}
+
+  '@fontsource/ibm-plex-mono@6.0.1': {}
 
   '@fontsource/manrope@5.3.2': {}
 
