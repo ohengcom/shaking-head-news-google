@@ -181,6 +181,23 @@ describe('routine-engine safety invariants', () => {
     expect(centerRight.cardTiltDeg).toBe(0)
   })
 
+  it('uses contiguous newsIndex progression (0..7) across all stages without skipping indices', () => {
+    for (const block3Exercise of REPLACEABLE_BLOCK3_EXERCISES) {
+      const config = {
+        ...DEFAULT_ROUTINE_CONFIG,
+        block3Exercise,
+      }
+      const seenIndices = new Set<number>()
+      for (let t = 0; t <= TOTAL_ROUTINE_SECONDS; t += 1) {
+        const frame = evaluateRoutineFrame(t, config)
+        if (frame.showReadingText) {
+          seenIndices.add(frame.newsIndex)
+        }
+      }
+      expect(Array.from(seenIndices).sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+    }
+  })
+
   it('recommends sensible display presets across desktop screen widths', () => {
     expect(recommendDisplayPreset(1280)).toBe('laptop')
     expect(recommendDisplayPreset(1440)).toBe('laptop')

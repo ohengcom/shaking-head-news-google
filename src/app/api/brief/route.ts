@@ -55,25 +55,27 @@ export async function GET(request: NextRequest) {
 
   try {
     const payload = await getBriefData(lang, { refresh: allowRefresh })
-    const isDegraded = payload.fallbackUsed || payload.items.length === 0
+    const isEmptyOrStaticFallback = payload.items.length === 0 || payload.provider === 'fallback'
 
     return NextResponse.json(payload, {
       status: 200,
       headers: {
         'Cache-Control':
-          requestedRefresh || isDegraded
+          requestedRefresh || isEmptyOrStaticFallback
             ? 'no-store'
-            : 'public, s-maxage=120, stale-while-revalidate=300',
+            : payload.fallbackUsed
+              ? 'public, max-age=60, s-maxage=120, stale-while-revalidate=300'
+              : 'public, max-age=120, s-maxage=300, stale-while-revalidate=600',
         ...(refreshThrottled ? { 'X-Refresh-Cooldown': '1' } : {}),
       },
     })
   } catch (error) {
+    const fallbackMessage =
+      lang === 'en' ? 'Daily brief temporarily unavailable' : '今日简报暂时不可用'
     const message =
-      error instanceof Error && error.message
+      process.env.NODE_ENV !== 'production' && error instanceof Error && error.message
         ? error.message
-        : lang === 'en'
-          ? 'Daily brief temporarily unavailable'
-          : '今日简报暂时不可用'
+        : fallbackMessage
     return NextResponse.json(
       { ok: false, error: message },
       {

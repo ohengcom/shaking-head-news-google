@@ -87,7 +87,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { cn } from '@/lib/utils'
+import { cn, sanitizeExternalUrl } from '@/lib/utils'
 import packageJson from '../../../package.json'
 import type { BriefApiResponse, BriefItem, BriefLanguage } from '@/types/news'
 
@@ -211,6 +211,11 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
   const [companionSecondsLeft, setCompanionSecondsLeft] = useState(30 * 60)
   const pipHandleRef = useRef<PipCompanionHandle | null>(null)
   const originalTitleRef = useRef<string>('')
+  const prefsRef = useRef<LabPrefs>(DEFAULT_LAB_PREFS)
+  const companionActiveRef = useRef(false)
+  const voiceSupportedRef = useRef(false)
+  const languageRef = useRef(language)
+  const startRoutineRef = useRef<(startAtSec?: number) => void>(() => {})
 
   // Stage measurement ref for exact zero-clipping bounding-box math (no card height feedback loop)
   const stageRef = useRef<HTMLDivElement | null>(null)
@@ -269,10 +274,30 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
   const updatePrefs = useCallback((patch: Partial<LabPrefs>) => {
     setPrefs((prev) => {
       const next = { ...prev, ...patch }
+      prefsRef.current = next
       saveLabPrefs(next)
+      if (patch.breakIntervalMinutes && companionActiveRef.current) {
+        setCompanionSecondsLeft(next.breakIntervalMinutes * 60)
+      }
       return next
     })
   }, [])
+
+  useEffect(() => {
+    prefsRef.current = prefs
+  }, [prefs])
+
+  useEffect(() => {
+    companionActiveRef.current = companionActive
+  }, [companionActive])
+
+  useEffect(() => {
+    voiceSupportedRef.current = voiceSupported
+  }, [voiceSupported])
+
+  useEffect(() => {
+    languageRef.current = language
+  }, [language])
 
   // Fetch missing language brief cleanly
   useEffect(() => {
@@ -458,40 +483,35 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
     voiceGuidance.speakCue(frame.audioCueKey, language)
   }, [frame.audioCueKey, status, prefs.voiceEnabled, voiceSupported, language])
 
-  const startRoutine = useCallback(
-    (startAtSec = 0) => {
-      if (prefs.soundEnabled) {
-        soundCues.unlock()
-        soundCues.playRoutineStart()
-      }
-      setVotedThisRound(null)
-      voiceHoldStartMsRef.current = null
-      lastAudioCueKeyRef.current = ''
-      if (prefs.voiceEnabled && voiceSupported) {
-        voiceGuidance.unlock()
-        const initialFrame = evaluateRoutineFrame(startAtSec, routineConfig)
-        lastVoiceCueKeyRef.current = initialFrame.audioCueKey
-        voiceGuidance.speakCue(initialFrame.audioCueKey, language)
-      } else {
-        lastVoiceCueKeyRef.current = ''
-        voiceGuidance.stop()
-      }
-      setElapsedSec(startAtSec)
-      setStatus('running')
-      if (companionActive) {
-        setCompanionSecondsLeft(prefs.breakIntervalMinutes * 60)
-      }
-    },
-    [
-      prefs.soundEnabled,
-      prefs.voiceEnabled,
-      prefs.breakIntervalMinutes,
-      voiceSupported,
-      routineConfig,
-      language,
-      companionActive,
-    ]
-  )
+  const startRoutine = useCallback((startAtSec = 0) => {
+    const currentPrefs = prefsRef.current
+    const currentLang = languageRef.current
+    if (currentPrefs.soundEnabled) {
+      soundCues.unlock()
+      soundCues.playRoutineStart()
+    }
+    setVotedThisRound(null)
+    voiceHoldStartMsRef.current = null
+    lastAudioCueKeyRef.current = ''
+    if (currentPrefs.voiceEnabled && voiceSupportedRef.current) {
+      voiceGuidance.unlock()
+      const initialFrame = evaluateRoutineFrame(startAtSec, routineConfigRef.current)
+      lastVoiceCueKeyRef.current = initialFrame.audioCueKey
+      voiceGuidance.speakCue(initialFrame.audioCueKey, currentLang)
+    } else {
+      lastVoiceCueKeyRef.current = ''
+      voiceGuidance.stop()
+    }
+    setElapsedSec(startAtSec)
+    setStatus('running')
+    if (companionActiveRef.current) {
+      setCompanionSecondsLeft(currentPrefs.breakIntervalMinutes * 60)
+    }
+  }, [])
+
+  useEffect(() => {
+    startRoutineRef.current = startRoutine
+  }, [startRoutine])
 
   const togglePlayPause = useCallback(() => {
     if (status === 'idle' || status === 'complete') {
@@ -635,17 +655,26 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
     toggleFullscreen,
   ])
 
-  // Micro-break companion countdown (Document PiP + graceful Tab Title fallback)
+  // Micro-break companion countdown (pause while actively taking a break, reset on complete)
   useEffect(() => {
     if (!companionActive) {
       if (originalTitleRef.current) document.title = originalTitleRef.current
+      return
+    }
+    if (status === 'complete') {
+      queueMicrotask(() => {
+        setCompanionSecondsLeft(prefsRef.current.breakIntervalMinutes * 60)
+      })
+      return
+    }
+    if (status === 'running') {
       return
     }
     const timer = setInterval(() => {
       setCompanionSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0))
     }, 1000)
     return () => clearInterval(timer)
-  }, [companionActive])
+  }, [companionActive, status])
 
   useEffect(() => {
     if (!companionActive) return
@@ -700,7 +729,7 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
           isDue: false,
         },
         {
-          onStartBreak: () => startRoutine(0),
+          onStartBreak: () => startRoutineRef.current(0),
           onSnooze5Min: () => setCompanionSecondsLeft((prev) => prev + 5 * 60),
           onClose: () => {
             pipHandleRef.current = null
@@ -715,7 +744,7 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
       }
     }
     setCompanionActive(true)
-  }, [companionActive, prefs.breakIntervalMinutes, pipSupported, language, isDark, startRoutine])
+  }, [companionActive, prefs.breakIntervalMinutes, pipSupported, language, isDark])
 
   const handleFeelVote = useCallback(
     (rating: FeelRating) => {
@@ -1054,7 +1083,7 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
 
         {/* IDLE / READY EDITORIAL CANVAS — Tactile Broadsheet Card + Proportional Editorial Type Scale */}
         {status === 'idle' && (
-          <div className="flex h-full w-full flex-col items-center justify-center px-4 sm:px-6">
+          <div className="flex h-full w-full flex-col items-center justify-center overflow-y-auto px-4 py-4 sm:px-6">
             <div
               data-testid="stage-news-card"
               data-show-reading-text="true"
@@ -1312,8 +1341,8 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
                 Math.abs(effectiveTilt) >= 30
                   ? 'px-4 py-3.5 sm:px-5 sm:py-4'
                   : 'px-6 py-5 sm:px-7 sm:py-6',
-                prefersReducedMotion
-                  ? ''
+                prefersReducedMotion || frame.showReadingText
+                  ? 'transition-[border-color] duration-200'
                   : 'transition-[transform,border-color] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
                 !frame.showReadingText
                   ? 'border-[hsl(var(--primary)/0.38)]'
@@ -1435,50 +1464,53 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
                   </div>
 
                   <ol className="divide-y divide-[hsl(var(--border)/0.6)]">
-                    {currentBatch.map(({ item, displayNum }) => (
-                      <li
-                        key={`${item.id}-${displayNum}`}
-                        className={cn(
-                          'flex items-start justify-between gap-2.5 first:pt-0.5 last:pb-0',
-                          effectiveTilt !== 0 ? 'py-1.5' : 'py-2.5'
-                        )}
-                      >
-                        <div className={cn('flex items-start', effectiveTilt !== 0 ? 'gap-2.5' : 'gap-3')}>
-                          <span className="shn-num shn-trim-text mt-[0.15rem] inline-flex min-w-[1.5rem] shrink-0 items-center justify-center rounded-md bg-[hsl(var(--primary)/0.08)] px-1 py-0.5 text-[0.72rem] font-medium text-[hsl(var(--primary))]">
-                            {String(displayNum).padStart(2, '0')}
-                          </span>
-                          <div className="min-w-0">
-                            <p
-                              className={cn(
-                                'shn-reading-pretty font-normal text-[hsl(var(--foreground)/0.94)]',
-                                effectiveTilt !== 0
-                                  ? 'text-[0.875rem] leading-[1.55]'
-                                  : 'text-[clamp(0.9375rem,0.9rem+0.12vw,1rem)] leading-[1.68]',
-                                isZh ? 'tracking-[0.006em]' : 'tracking-[-0.005em]'
-                              )}
-                            >
-                              {item.title}
-                            </p>
-                            {!effectiveTilt && item.description && (
-                              <p className="shn-reading-pretty mt-1.5 text-[0.8125rem] leading-[1.6] text-[hsl(var(--muted-foreground))]">
-                                {item.description}
+                    {currentBatch.map(({ item, displayNum }) => {
+                      const safeHref = sanitizeExternalUrl(item.url)
+                      return (
+                        <li
+                          key={`${item.id}-${displayNum}`}
+                          className={cn(
+                            'flex items-start justify-between gap-2.5 first:pt-0.5 last:pb-0',
+                            effectiveTilt !== 0 ? 'py-1.5' : 'py-2.5'
+                          )}
+                        >
+                          <div className={cn('flex items-start', effectiveTilt !== 0 ? 'gap-2.5' : 'gap-3')}>
+                            <span className="shn-num shn-trim-text mt-[0.15rem] inline-flex min-w-[1.5rem] shrink-0 items-center justify-center rounded-md bg-[hsl(var(--primary)/0.08)] px-1 py-0.5 text-[0.72rem] font-medium text-[hsl(var(--primary))]">
+                              {String(displayNum).padStart(2, '0')}
+                            </span>
+                            <div className="min-w-0">
+                              <p
+                                className={cn(
+                                  'shn-reading-pretty font-normal text-[hsl(var(--foreground)/0.94)]',
+                                  effectiveTilt !== 0
+                                    ? 'text-[0.875rem] leading-[1.55]'
+                                    : 'text-[clamp(0.9375rem,0.9rem+0.12vw,1rem)] leading-[1.68]',
+                                  isZh ? 'tracking-[0.006em]' : 'tracking-[-0.005em]'
+                                )}
+                              >
+                                {item.title}
                               </p>
-                            )}
+                              {!effectiveTilt && item.description && (
+                                <p className="shn-reading-pretty mt-1.5 text-[0.8125rem] leading-[1.6] text-[hsl(var(--muted-foreground))]">
+                                  {item.description}
+                                </p>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                        {item.url && (
-                          <a
-                            href={item.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={isZh ? '阅读原文' : 'Open story'}
-                            className="mt-1 shrink-0 text-[hsl(var(--muted-foreground))] transition-colors hover:text-[hsl(var(--primary))]"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                          </a>
-                        )}
-                      </li>
-                    ))}
+                          {safeHref && (
+                            <a
+                              href={safeHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={isZh ? '阅读原文' : 'Open story'}
+                              className="mt-1 shrink-0 text-[hsl(var(--muted-foreground))] transition-colors hover:text-[hsl(var(--primary))]"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                            </a>
+                          )}
+                        </li>
+                      )
+                    })}
                   </ol>
                 </div>
               )}
@@ -2040,7 +2072,9 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <div className="text-xs font-semibold text-[hsl(var(--foreground))]">
-                    {isZh ? '桌面微休提醒小窗（每 30 分钟）' : 'Floating Break Timer (30 min)'}
+                    {isZh
+                      ? `桌面微休提醒小窗（每 ${prefs.breakIntervalMinutes} 分钟）`
+                      : `Floating Break Timer (${prefs.breakIntervalMinutes} min)`}
                   </div>
                   <div className="text-xs text-[hsl(var(--muted-foreground))]">
                     {pipSupported
@@ -2052,14 +2086,33 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
                         : 'Gentle countdown in browser tab title'}
                   </div>
                 </div>
-                <Button
-                  variant={companionActive ? 'secondary' : 'outline'}
-                  size="sm"
-                  onClick={() => void toggleCompanion()}
-                  className="rounded-lg text-xs"
-                >
-                  {companionActive ? (isZh ? '关闭' : 'Stop') : isZh ? '开启' : 'Start'}
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  <div className="inline-flex rounded-lg bg-[hsl(var(--surface-subtle))] p-0.5 text-[11px]">
+                    {([25, 30] as const).map((mins) => (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={() => updatePrefs({ breakIntervalMinutes: mins })}
+                        className={cn(
+                          'shn-num cursor-pointer rounded-md px-2 py-1 font-medium transition-colors',
+                          prefs.breakIntervalMinutes === mins
+                            ? 'bg-[hsl(var(--card))] text-[hsl(var(--primary))] shadow-[var(--shadow-sm)]'
+                            : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
+                        )}
+                      >
+                        {mins}m
+                      </button>
+                    ))}
+                  </div>
+                  <Button
+                    variant={companionActive ? 'secondary' : 'outline'}
+                    size="sm"
+                    onClick={() => void toggleCompanion()}
+                    className="rounded-lg text-xs"
+                  >
+                    {companionActive ? (isZh ? '关闭' : 'Stop') : isZh ? '开启' : 'Start'}
+                  </Button>
+                </div>
               </div>
             </div>
 
@@ -2162,40 +2215,43 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
           )}
 
           <ol className="divide-y divide-[hsl(var(--border)/0.7)]">
-            {activeItems.map((item, idx) => (
-              <li key={item.id} className="flex items-start justify-between gap-3 py-3.5 text-sm">
-                <div className="flex items-start gap-3">
-                  <span className="shn-num shn-trim-text mt-[0.2rem] inline-flex min-w-[1.6rem] shrink-0 items-center justify-center rounded-md bg-[hsl(var(--primary)/0.08)] px-1 py-0.5 text-xs font-medium text-[hsl(var(--primary))]">
-                    {String(idx + 1).padStart(2, '0')}
-                  </span>
-                  <div>
-                    <p
-                      className={cn(
-                        'shn-reading-pretty text-[0.9375rem] leading-[1.7] font-normal text-[hsl(var(--foreground)/0.92)]',
-                        isZh ? 'tracking-[0.006em]' : 'tracking-[-0.005em]'
-                      )}
-                    >
-                      {item.title}
-                    </p>
-                    {item.description && (
-                      <p className="shn-reading-pretty mt-1 text-[0.8125rem] leading-[1.6] text-[hsl(var(--muted-foreground))]">
-                        {item.description}
+            {activeItems.map((item, idx) => {
+              const safeHref = sanitizeExternalUrl(item.url)
+              return (
+                <li key={item.id} className="flex items-start justify-between gap-3 py-3.5 text-sm">
+                  <div className="flex items-start gap-3">
+                    <span className="shn-num shn-trim-text mt-[0.2rem] inline-flex min-w-[1.6rem] shrink-0 items-center justify-center rounded-md bg-[hsl(var(--primary)/0.08)] px-1 py-0.5 text-xs font-medium text-[hsl(var(--primary))]">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <div>
+                      <p
+                        className={cn(
+                          'shn-reading-pretty text-[0.9375rem] leading-[1.7] font-normal text-[hsl(var(--foreground)/0.92)]',
+                          isZh ? 'tracking-[0.006em]' : 'tracking-[-0.005em]'
+                        )}
+                      >
+                        {item.title}
                       </p>
-                    )}
+                      {item.description && (
+                        <p className="shn-reading-pretty mt-1 text-[0.8125rem] leading-[1.6] text-[hsl(var(--muted-foreground))]">
+                          {item.description}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>
-                {item.url && (
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-xs text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                )}
-              </li>
-            ))}
+                  {safeHref && (
+                    <a
+                      href={safeHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-xs text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--primary))]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </li>
+              )
+            })}
           </ol>
         </DialogContent>
       </Dialog>
