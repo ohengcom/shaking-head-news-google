@@ -90,8 +90,10 @@ export function AboutClient() {
           <Badge variant="default" className="px-3 py-1">
             {t('aboutBadge')}
           </Badge>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t('aboutTitle')}</h1>
-          <p className="mx-auto max-w-2xl text-base leading-relaxed text-[hsl(var(--muted-foreground))]">
+          <h1 className="shn-heading-balance text-3xl font-bold tracking-[-0.015em] sm:text-4xl">
+            {t('aboutTitle')}
+          </h1>
+          <p className="shn-reading-pretty mx-auto max-w-2xl text-base leading-[1.7] text-[hsl(var(--muted-foreground))]">
             {t('aboutLead')}
           </p>
           <div className="flex flex-wrap justify-center gap-2.5 pt-2">
