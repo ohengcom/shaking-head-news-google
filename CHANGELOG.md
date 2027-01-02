@@ -4,6 +4,13 @@ All notable changes to **Shaking Head News (Google Cloud Edition)** will be docu
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) with Calendar Versioning (`YYYY.MM.DD`), aligned with the Vercel and Cloudflare editions.
 
+## [2027.1.2] - 2027-01-02 (All 4 Stages Photorealistic Studio Form Demos)
+
+### Added
+
+- **4 Photorealistic Studio WebP Filmstrips (`public/media/demos/`, 457 KB total)**: Synced all 14 compiled `480×270` 16:9 24-frame WebP filmstrips, posters, peak stills, and right/avoid form thumbnails for Stage 1 (`neck-rotation`), Stage 2 (`chin-tuck`), Stage 3 (`scapular`), and Stage 4 (`lateral-tilt`), served with `Cache-Control: public, max-age=31536000, immutable` via `next.config.ts`.
+- **Breath-Synced & Transition Studio Players (`src/lib/motion-demos.ts`, `src/components/lab/motion-demo-player.tsx`, `src/components/lab/transition-motion-demo.tsx`)**: Replaced vector silhouettes in Stage 2 (`ChinTuckDemoPlayer`) and Stage 3 (`ScapularRetractionDemoPlayer`) with photorealistic canvas scrubbing + calibrated translucent biomechanical HUDs + right/avoid photo cards; added mirrored front-view transition demos (4s cue / 3s return) and calm static peak-hold companions during 10s settled reading for Stage 1 and Stage 4, with lazy routine-start preloading and `tests/motion-demos.test.ts` coverage.
+
 ## [2026.12.29] - 2026-12-29
 
 ### Changed & Released

@@ -64,6 +64,7 @@ import {
   type FeelRating,
   type LabPrefs,
 } from '@/lib/lab-storage'
+import { preloadMotionDemos, resolveTransitionSide } from '@/lib/motion-demos'
 import {
   isDocumentPipSupported,
   openPipCompanion,
@@ -77,6 +78,11 @@ import { ChinTuckDemoPlayer } from '@/components/lab/chin-tuck-demo-player'
 import { PostureFigureSvg } from '@/components/lab/posture-figure-svg'
 import { ScapularRetractionDemoPlayer } from '@/components/lab/scapular-retraction-demo-player'
 import { SourceCitationDialog } from '@/components/lab/source-citation-dialog'
+import {
+  SettledPostureCompanion,
+  TransitionMotionDemo,
+  type TransitionDemoKind,
+} from '@/components/lab/transition-motion-demo'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
@@ -484,6 +490,7 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
   }, [frame.audioCueKey, status, prefs.voiceEnabled, voiceSupported, language])
 
   const startRoutine = useCallback((startAtSec = 0) => {
+    preloadMotionDemos()
     const currentPrefs = prefsRef.current
     const currentLang = languageRef.current
     if (currentPrefs.soundEnabled) {
@@ -540,6 +547,7 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
 
   const jumpToPhase = useCallback(
     (phaseId: Exclude<RoutinePhaseId, 'complete'>) => {
+      preloadMotionDemos()
       const targetSec = getBlockStartSec(phaseId)
       if (prefs.soundEnabled) soundCues.unlock()
       setVotedThisRound(null)
@@ -841,6 +849,29 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
   const isRunning = status === 'running'
   const showFarGazeScreen = status !== 'idle' && frame.phase === 'far_gaze'
   const showCompleteScreen = status === 'complete' || frame.phase === 'complete'
+  const showMotionDemoPlayer =
+    status !== 'idle' &&
+    !showFarGazeScreen &&
+    !showCompleteScreen &&
+    frame.showReadingText &&
+    (frame.phase === 'chin_tuck' || frame.exerciseId === 'scapular_retraction')
+  const activeTransitionDemoKind: TransitionDemoKind | null =
+    status !== 'idle' && !showFarGazeScreen && !showCompleteScreen
+      ? frame.phase === 'rotation'
+        ? 'neck-rotation'
+        : frame.exerciseId === 'lateral_flexion'
+          ? 'lateral-tilt'
+          : null
+      : null
+  const showTransitionStudioDemo = activeTransitionDemoKind !== null && !frame.showReadingText
+  const transitionSide = resolveTransitionSide(frame)
+  const canFitSideCompanion =
+    geom.bounds.left >= 256 && stageSize.width - geom.bounds.right >= 256
+  const activeCardWidth = showMotionDemoPlayer
+    ? Math.min(Math.max(geom.cardWidth, 760), Math.max(320, stageSize.width - 48))
+    : showTransitionStudioDemo
+      ? Math.min(geom.cardWidth, 580)
+      : geom.cardWidth
   const showBreathingHalo =
     status !== 'idle' &&
     !showFarGazeScreen &&
@@ -1237,77 +1268,132 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
               )}
             </div>
 
-            {/* Subtle Left / Right Rotation Ghost Guides (hide occupied slot once card settles) */}
+            {/* Subtle Left / Right Rotation Ghost Guides OR Frozen Peak Companion during 10s Reading */}
             {frame.phase === 'rotation' && (
               <>
-                {!(frame.showReadingText && frame.directionCue === 'left') && (
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      width: `${leftSlotGeom.cardWidth}px`,
-                      height: `${Math.min(340, leftSlotGeom.maxCardHeight)}px`,
-                      left: '50%',
-                      top: '50%',
-                      transform: `translate3d(calc(-50% + ${leftSlotGeom.offsetX}px), calc(-50% + ${leftSlotGeom.offsetY}px), 0)`,
-                    }}
-                    className={cn(
-                      'pointer-events-none absolute z-[2] flex flex-col items-center justify-center rounded-2xl border border-dashed transition-colors duration-300',
-                      frame.directionCue === 'left'
-                        ? 'border-[hsl(var(--primary)/0.45)] text-[hsl(var(--primary))]'
-                        : 'border-[hsl(var(--border)/0.65)] text-[hsl(var(--muted-foreground)/0.45)]'
-                    )}
-                  >
-                    <ArrowLeft className="h-5 w-5" />
-                    <span className="mt-1.5 text-xs font-medium">
-                      {effectivePreset === 'laptop'
-                        ? isZh
-                          ? '鼻尖转向左框外缘'
-                          : 'Nose toward left bezel'
-                        : isZh
-                          ? '左侧停留位'
-                          : 'Left anchor'}
-                    </span>
-                  </div>
-                )}
+                {!(frame.showReadingText && frame.directionCue === 'left') &&
+                  (frame.showReadingText && frame.directionCue === 'right' ? (
+                    <div
+                      style={{
+                        width: `${leftSlotGeom.cardWidth}px`,
+                        left: '50%',
+                        top: '50%',
+                        transform: `translate3d(calc(-50% + ${leftSlotGeom.offsetX}px), calc(-50% + ${leftSlotGeom.offsetY}px), 0)`,
+                      }}
+                      className="pointer-events-none absolute z-[2] hidden items-center justify-center md:flex"
+                    >
+                      <SettledPostureCompanion
+                        kind="neck-rotation"
+                        side="right"
+                        language={language}
+                        className="w-[264px] opacity-90"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        width: `${leftSlotGeom.cardWidth}px`,
+                        height: `${Math.min(340, leftSlotGeom.maxCardHeight)}px`,
+                        left: '50%',
+                        top: '50%',
+                        transform: `translate3d(calc(-50% + ${leftSlotGeom.offsetX}px), calc(-50% + ${leftSlotGeom.offsetY}px), 0)`,
+                      }}
+                      className={cn(
+                        'pointer-events-none absolute z-[2] flex flex-col items-center justify-center rounded-2xl border border-dashed transition-colors duration-300',
+                        frame.directionCue === 'left'
+                          ? 'border-[hsl(var(--primary)/0.45)] text-[hsl(var(--primary))]'
+                          : 'border-[hsl(var(--border)/0.65)] text-[hsl(var(--muted-foreground)/0.45)]'
+                      )}
+                    >
+                      <ArrowLeft className="h-5 w-5" />
+                      <span className="mt-1.5 text-xs font-medium">
+                        {effectivePreset === 'laptop'
+                          ? isZh
+                            ? '鼻尖转向左框外缘'
+                            : 'Nose toward left bezel'
+                          : isZh
+                            ? '左侧停留位'
+                            : 'Left anchor'}
+                      </span>
+                    </div>
+                  ))}
 
-                {!(frame.showReadingText && frame.directionCue === 'right') && (
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      width: `${rightSlotGeom.cardWidth}px`,
-                      height: `${Math.min(340, rightSlotGeom.maxCardHeight)}px`,
-                      left: '50%',
-                      top: '50%',
-                      transform: `translate3d(calc(-50% + ${rightSlotGeom.offsetX}px), calc(-50% + ${rightSlotGeom.offsetY}px), 0)`,
-                    }}
-                    className={cn(
-                      'pointer-events-none absolute z-[2] flex flex-col items-center justify-center rounded-2xl border border-dashed transition-colors duration-300',
-                      frame.directionCue === 'right'
-                        ? 'border-[hsl(var(--primary)/0.45)] text-[hsl(var(--primary))]'
-                        : 'border-[hsl(var(--border)/0.65)] text-[hsl(var(--muted-foreground)/0.45)]'
-                    )}
-                  >
-                    <ArrowRight className="h-5 w-5" />
-                    <span className="mt-1.5 text-xs font-medium">
-                      {effectivePreset === 'laptop'
-                        ? isZh
-                          ? '鼻尖转向右框外缘'
-                          : 'Nose toward right bezel'
-                        : isZh
-                          ? '右侧停留位'
-                          : 'Right anchor'}
-                    </span>
-                  </div>
-                )}
+                {!(frame.showReadingText && frame.directionCue === 'right') &&
+                  (frame.showReadingText && frame.directionCue === 'left' ? (
+                    <div
+                      style={{
+                        width: `${rightSlotGeom.cardWidth}px`,
+                        left: '50%',
+                        top: '50%',
+                        transform: `translate3d(calc(-50% + ${rightSlotGeom.offsetX}px), calc(-50% + ${rightSlotGeom.offsetY}px), 0)`,
+                      }}
+                      className="pointer-events-none absolute z-[2] hidden items-center justify-center md:flex"
+                    >
+                      <SettledPostureCompanion
+                        kind="neck-rotation"
+                        side="left"
+                        language={language}
+                        className="w-[264px] opacity-90"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        width: `${rightSlotGeom.cardWidth}px`,
+                        height: `${Math.min(340, rightSlotGeom.maxCardHeight)}px`,
+                        left: '50%',
+                        top: '50%',
+                        transform: `translate3d(calc(-50% + ${rightSlotGeom.offsetX}px), calc(-50% + ${rightSlotGeom.offsetY}px), 0)`,
+                      }}
+                      className={cn(
+                        'pointer-events-none absolute z-[2] flex flex-col items-center justify-center rounded-2xl border border-dashed transition-colors duration-300',
+                        frame.directionCue === 'right'
+                          ? 'border-[hsl(var(--primary)/0.45)] text-[hsl(var(--primary))]'
+                          : 'border-[hsl(var(--border)/0.65)] text-[hsl(var(--muted-foreground)/0.45)]'
+                      )}
+                    >
+                      <ArrowRight className="h-5 w-5" />
+                      <span className="mt-1.5 text-xs font-medium">
+                        {effectivePreset === 'laptop'
+                          ? isZh
+                            ? '鼻尖转向右框外缘'
+                            : 'Nose toward right bezel'
+                          : isZh
+                            ? '右侧停留位'
+                            : 'Right anchor'}
+                      </span>
+                    </div>
+                  ))}
               </>
             )}
+
+            {/* Calm Static Peak Companion for Stage 4 Lateral Flexion (guaranteed zero overlap) */}
+            {frame.exerciseId === 'lateral_flexion' &&
+              frame.showReadingText &&
+              canFitSideCompanion && (
+                <div
+                  className={cn(
+                    'pointer-events-none absolute top-1/2 z-[4] -translate-y-1/2',
+                    transitionSide === 'left' ? 'left-6' : 'right-6'
+                  )}
+                >
+                  <SettledPostureCompanion
+                    kind="lateral-tilt"
+                    side={transitionSide}
+                    language={language}
+                    className="w-[224px] opacity-95"
+                  />
+                </div>
+              )}
 
             {/* Quiet Breathing Hairline Ring (Chin Tuck / Scapular / Shrug) */}
             {showBreathingHalo && (
               <div
                 aria-hidden="true"
                 style={{
-                  width: `${Math.min(geom.cardWidth + 36, stageSize.width - 40)}px`,
+                  width: `${Math.min(activeCardWidth + 36, stageSize.width - 40)}px`,
                   height: `${Math.min(geom.maxCardHeight + 36, stageSize.height - 140)}px`,
                   left: '50%',
                   top: '50%',
@@ -1324,13 +1410,13 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
               />
             )}
 
-            {/* SETTLED EDITORIAL READING CARD / STAGE 2 ANIMATION / TRANSITION CUE */}
+            {/* SETTLED EDITORIAL READING CARD / STAGE 1-4 STUDIO DEMOS / TRANSITION CUE */}
             <div
               data-testid="stage-news-card"
               data-show-reading-text={String(frame.showReadingText)}
               data-tilt-deg={String(effectiveTilt)}
               style={{
-                width: `${geom.cardWidth}px`,
+                width: `${activeCardWidth}px`,
                 maxHeight: `${geom.maxCardHeight}px`,
                 left: '50%',
                 top: '50%',
@@ -1340,7 +1426,9 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
                 'shn-editorial-sheet absolute z-10 overflow-y-auto rounded-2xl border',
                 Math.abs(effectiveTilt) >= 30
                   ? 'px-4 py-3.5 sm:px-5 sm:py-4'
-                  : 'px-6 py-5 sm:px-7 sm:py-6',
+                  : showMotionDemoPlayer || showTransitionStudioDemo
+                    ? 'px-4 py-4 sm:px-5 sm:py-4'
+                    : 'px-6 py-5 sm:px-7 sm:py-6',
                 prefersReducedMotion || frame.showReadingText
                   ? 'transition-[border-color] duration-200'
                   : 'transition-[transform,border-color] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
@@ -1350,8 +1438,22 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
               )}
             >
               {!frame.showReadingText ? (
-                /* HARD SAFETY INVARIANT: Strictly zero body news text during movement/transition */
-                <div className="flex flex-col items-center justify-center py-6 text-center">
+                showTransitionStudioDemo && activeTransitionDemoKind ? (
+                  /* STAGE 1 & STAGE 4 PHOTOREALISTIC TRANSITION STUDIO DEMO (Zero reading text while moving) */
+                  <TransitionMotionDemo
+                    kind={activeTransitionDemoKind}
+                    side={transitionSide}
+                    subPhase={frame.subPhase}
+                    progress={frame.breathProgress}
+                    countdownSec={frame.countdownSec}
+                    cueText={frame.cueText[language]}
+                    subCueText={frame.subCueText[language]}
+                    language={language}
+                    reducedMotion={prefersReducedMotion}
+                  />
+                ) : (
+                  /* HARD SAFETY INVARIANT: Strictly zero body news text during movement/transition */
+                  <div className="flex flex-col items-center justify-center py-6 text-center">
                   <div className="mb-3 text-[hsl(var(--primary))]">
                     {frame.directionCue === 'left' ? (
                       <ArrowLeft className="h-7 w-7" aria-hidden="true" />
@@ -1387,6 +1489,7 @@ export function NeckLabStage({ initialZhBrief, initialEnBrief }: NeckLabStagePro
                     {frame.countdownSec}s
                   </span>
                 </div>
+                )
               ) : frame.phase === 'chin_tuck' ? (
                 /* STAGE 2 BIOMECHANICAL FORM ANIMATION PLAYER */
                 <ChinTuckDemoPlayer
